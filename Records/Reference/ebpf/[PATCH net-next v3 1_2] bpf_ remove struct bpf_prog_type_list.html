@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<!-- saved from url=(0066)https://www.mail-archive.com/netdev@vger.kernel.org/msg162502.html -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>[PATCH net-next v3 1/2] bpf: remove struct bpf_prog_type_list</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="apple-touch-icon" sizes="114x114" href="https://www.mail-archive.com/apple-touch-icon-114x114.png">
+<link rel="apple-touch-icon" sizes="72x72" href="https://www.mail-archive.com/apple-touch-icon-72x72.png">
+<link rel="apple-touch-icon" sizes="57x57" href="https://www.mail-archive.com/apple-touch-icon-57x57.png">
+<link rel="shortcut icon" href="https://www.mail-archive.com/favicon.ico">
+<link rel="contents" href="https://www.mail-archive.com/netdev@vger.kernel.org/index.html#162502" id="c">
+<link rel="index" href="https://www.mail-archive.com/netdev@vger.kernel.org/mail2.html#162502" id="i">
+<link rel="prev" href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162501.html" id="p">
+<link rel="next" href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162543.html" id="n">
+<link rel="canonical" href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162502.html">
+<link rel="stylesheet" href="./[PATCH net-next v3 1_2] bpf_ remove struct bpf_prog_type_list_files/normalize.css" media="screen">
+<link rel="stylesheet" href="./[PATCH net-next v3 1_2] bpf_ remove struct bpf_prog_type_list_files/master.css" media="screen">
+
+<!--[if lt IE 9]>
+<link rel="stylesheet" href="/ie.css" media="screen">
+<![endif]-->
+</head>
+<body>
+<script language="javascript" type="text/javascript">
+document.onkeydown = NavigateThrough;
+function NavigateThrough (event)
+{
+  if (!document.getElementById) return;
+  if (window.event) event = window.event;
+  if (event.target.tagName == 'INPUT') return;
+  if (event.ctrlKey || event.metaKey) return;
+  var link = null;
+  switch (event.keyCode ? event.keyCode : event.which ? event.which : null) {
+    case 74:
+    case 80:
+      link = document.getElementById ('p');
+      break;
+    case 75:
+    case 78:
+      link = document.getElementById ('n');
+      break;
+    case 69:
+      link = document.getElementById ('e');
+      break;
+    }
+  if (link && link.href) document.location = link.href;
+}
+</script>
+<div itemscope="" itemtype="http://schema.org/Article" class="container">
+<div class="skipLink">
+<a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162502.html#nav">Skip to site navigation (Press enter)</a>
+</div>
+<div class="content" role="main">
+<div class="msgHead">
+<h1>
+<span class="subject"><a href="https://www.mail-archive.com/search?l=netdev@vger.kernel.org&amp;q=subject:%22%5C%5BPATCH+net%5C-next+v3+1%5C%2F2%5C%5D+bpf%5C%3A+remove+struct+bpf_prog_type_list%22&amp;o=newest" rel="nofollow"><span itemprop="name">[PATCH net-next v3 1/2] bpf: remove struct bpf_prog_type_list</span></a></span>
+</h1>
+<p class="darkgray font13">
+<span class="sender pipe"><a href="https://www.mail-archive.com/search?l=netdev@vger.kernel.org&amp;q=from:%22Johannes+Berg%22" rel="nofollow"><span itemprop="author" itemscope="" itemtype="http://schema.org/Person"><span itemprop="name">Johannes Berg</span></span></a></span>
+<span class="date"><a href="https://www.mail-archive.com/search?l=netdev@vger.kernel.org&amp;q=date:20170410" rel="nofollow">Mon, 10 Apr 2017 05:44:54 -0700</a></span>
+</p>
+</div>
+<div itemprop="articleBody" class="msgBody">
+<!--X-Body-of-Message-->
+<pre>From: Johannes Berg &lt;johannes.b...@intel.com&gt;
+
+There's no need to have struct bpf_prog_type_list since
+it just contains a list_head, the type, and the ops
+pointer. Since the types are densely packed and not
+actually dynamically registered, it's much easier and
+smaller to have an array of type-&gt;ops pointer. Also
+initialize this array statically to remove code needed
+to initialize it.</pre><pre>
+In order to save duplicating the list, move it to a new
+header file and include it in the places needing it.
+
+Signed-off-by: Johannes Berg &lt;johannes.b...@intel.com&gt;
+---
+ include/linux/bpf.h       | 16 ++++------
+ include/linux/bpf_types.h | 18 ++++++++++++
+ kernel/bpf/syscall.c      | 27 +++++++----------
+ kernel/trace/bpf_trace.c  | 30 ++-----------------
+ net/core/filter.c         | 75 +++++------------------------------------------
+ 5 files changed, 44 insertions(+), 122 deletions(-)
+ create mode 100644 include/linux/bpf_types.h
+
+diff --git a/include/linux/bpf.h b/include/linux/bpf.h
+index bbb513da5075..07fc02bb38e4 100644
+--- a/include/linux/bpf.h
++++ b/include/linux/bpf.h
+@@ -173,12 +173,6 @@ struct bpf_verifier_ops {
+                        union bpf_attr __user *uattr);
+ };
+ 
+-struct bpf_prog_type_list {
+-       struct list_head list_node;
+-       const struct bpf_verifier_ops *ops;
+-       enum bpf_prog_type type;
+-};
+-
+ struct bpf_prog_aux {
+        atomic_t refcnt;
+        u32 used_map_cnt;
+@@ -243,7 +237,11 @@ int bpf_prog_test_run_skb(struct bpf_prog *prog, const 
+union bpf_attr *kattr,
+ #ifdef CONFIG_BPF_SYSCALL
+ DECLARE_PER_CPU(int, bpf_prog_active);
+ 
+-void bpf_register_prog_type(struct bpf_prog_type_list *tl);
++#define BPF_PROG_TYPE(_id, _ops) \
++       extern const struct bpf_verifier_ops _ops;
++#include &lt;linux/bpf_types.h&gt;
++#undef BPF_PROG_TYPE
++
+ void bpf_register_map_type(struct bpf_map_type_list *tl);
+ 
+ struct bpf_prog *bpf_prog_get(u32 ufd);
+@@ -306,10 +304,6 @@ static inline void bpf_long_memcpy(void *dst, const void 
+*src, u32 size)
+ /* verify correctness of eBPF program */
+ int bpf_check(struct bpf_prog **fp, union bpf_attr *attr);
+ #else
+-static inline void bpf_register_prog_type(struct bpf_prog_type_list *tl)
+-{
+-}
+-
+ static inline struct bpf_prog *bpf_prog_get(u32 ufd)
+ {
+        return ERR_PTR(-EOPNOTSUPP);
+diff --git a/include/linux/bpf_types.h b/include/linux/bpf_types.h
+new file mode 100644
+index 000000000000..68b0a9811216
+--- /dev/null
++++ b/include/linux/bpf_types.h
+@@ -0,0 +1,18 @@
++/* internal file - do not include directly */
++
++#ifdef CONFIG_NET
++BPF_PROG_TYPE(BPF_PROG_TYPE_SOCKET_FILTER, sk_filter_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_SCHED_CLS, tc_cls_act_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_SCHED_ACT, tc_cls_act_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_XDP, xdp_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_CGROUP_SKB, cg_skb_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_CGROUP_SOCK, cg_sock_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_LWT_IN, lwt_inout_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_LWT_OUT, lwt_inout_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_LWT_XMIT, lwt_xmit_prog_ops)
++#endif
++#ifdef CONFIG_BPF_EVENTS
++BPF_PROG_TYPE(BPF_PROG_TYPE_KPROBE, kprobe_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_TRACEPOINT, tracepoint_prog_ops)
++BPF_PROG_TYPE(BPF_PROG_TYPE_PERF_EVENT, perf_event_prog_ops)
++#endif
+diff --git a/kernel/bpf/syscall.c b/kernel/bpf/syscall.c
+index ab0cf4c43690..ea55691cbf5e 100644
+--- a/kernel/bpf/syscall.c
++++ b/kernel/bpf/syscall.c
+@@ -573,26 +573,21 @@ static int map_get_next_key(union bpf_attr *attr)
+        return err;
+ }
+ 
+-static LIST_HEAD(bpf_prog_types);
++static const struct bpf_verifier_ops * const bpf_prog_types[] = {
++#define BPF_PROG_TYPE(_id, _ops) \
++       [_id] = &amp;_ops,
++#include &lt;linux/bpf_types.h&gt;
++#undef BPF_PROG_TYPE
++};
+ 
+ static int find_prog_type(enum bpf_prog_type type, struct bpf_prog *prog)
+ {
+-       struct bpf_prog_type_list *tl;
+-
+-       list_for_each_entry(tl, &amp;bpf_prog_types, list_node) {
+-               if (tl-&gt;type == type) {
+-                       prog-&gt;aux-&gt;ops = tl-&gt;ops;
+-                       prog-&gt;type = type;
+-                       return 0;
+-               }
+-       }
+-
+-       return -EINVAL;
+-}
++       if (type &gt;= ARRAY_SIZE(bpf_prog_types) || !bpf_prog_types[type])
++               return -EINVAL;
+ 
+-void bpf_register_prog_type(struct bpf_prog_type_list *tl)
+-{
+-       list_add(&amp;tl-&gt;list_node, &amp;bpf_prog_types);
++       prog-&gt;aux-&gt;ops = bpf_prog_types[type];
++       prog-&gt;type = type;
++       return 0;
+ }
+ 
+ /* drop refcnt on maps used by eBPF program and free auxilary data */
+diff --git a/kernel/trace/bpf_trace.c b/kernel/trace/bpf_trace.c
+index cee9802cf3e0..8a4efac28710 100644
+--- a/kernel/trace/bpf_trace.c
++++ b/kernel/trace/bpf_trace.c
+@@ -501,16 +501,11 @@ static bool kprobe_prog_is_valid_access(int off, int 
+size, enum bpf_access_type
+        return true;
+ }
+ 
+-static const struct bpf_verifier_ops kprobe_prog_ops = {
++const struct bpf_verifier_ops kprobe_prog_ops = {
+        .get_func_proto  = kprobe_prog_func_proto,
+        .is_valid_access = kprobe_prog_is_valid_access,
+ };
+ 
+-static struct bpf_prog_type_list kprobe_tl __ro_after_init = {
+-       .ops    = &amp;kprobe_prog_ops,
+-       .type   = BPF_PROG_TYPE_KPROBE,
+-};
+-
+ BPF_CALL_5(bpf_perf_event_output_tp, void *, tp_buff, struct bpf_map *, map,
+           u64, flags, void *, data, u64, size)
+ {
+@@ -584,16 +579,11 @@ static bool tp_prog_is_valid_access(int off, int size, 
+enum bpf_access_type type
+        return true;
+ }
+ 
+-static const struct bpf_verifier_ops tracepoint_prog_ops = {
++const struct bpf_verifier_ops tracepoint_prog_ops = {
+        .get_func_proto  = tp_prog_func_proto,
+        .is_valid_access = tp_prog_is_valid_access,
+ };
+ 
+-static struct bpf_prog_type_list tracepoint_tl __ro_after_init = {
+-       .ops    = &amp;tracepoint_prog_ops,
+-       .type   = BPF_PROG_TYPE_TRACEPOINT,
+-};
+-
+ static bool pe_prog_is_valid_access(int off, int size, enum bpf_access_type 
+type,
+                                    enum bpf_reg_type *reg_type)
+ {
+@@ -642,22 +632,8 @@ static u32 pe_prog_convert_ctx_access(enum bpf_access_type 
+type,
+        return insn - insn_buf;
+ }
+ 
+-static const struct bpf_verifier_ops perf_event_prog_ops = {
++const struct bpf_verifier_ops perf_event_prog_ops = {
+        .get_func_proto         = tp_prog_func_proto,
+        .is_valid_access        = pe_prog_is_valid_access,
+        .convert_ctx_access     = pe_prog_convert_ctx_access,
+ };
+-
+-static struct bpf_prog_type_list perf_event_tl __ro_after_init = {
+-       .ops    = &amp;perf_event_prog_ops,
+-       .type   = BPF_PROG_TYPE_PERF_EVENT,
+-};
+-
+-static int __init register_kprobe_prog_ops(void)
+-{
+-       bpf_register_prog_type(&amp;kprobe_tl);
+-       bpf_register_prog_type(&amp;tracepoint_tl);
+-       bpf_register_prog_type(&amp;perf_event_tl);
+-       return 0;
+-}
+-late_initcall(register_kprobe_prog_ops);
+diff --git a/net/core/filter.c b/net/core/filter.c
+index 15e9a81ffebe..bbe0cf415105 100644
+--- a/net/core/filter.c
++++ b/net/core/filter.c
+@@ -3298,13 +3298,13 @@ static u32 xdp_convert_ctx_access(enum bpf_access_type 
+type,
+        return insn - insn_buf;
+ }
+ 
+-static const struct bpf_verifier_ops sk_filter_ops = {
++const struct bpf_verifier_ops sk_filter_prog_ops = {
+        .get_func_proto         = sk_filter_func_proto,
+        .is_valid_access        = sk_filter_is_valid_access,
+        .convert_ctx_access     = bpf_convert_ctx_access,
+ };
+ 
+-static const struct bpf_verifier_ops tc_cls_act_ops = {
++const struct bpf_verifier_ops tc_cls_act_prog_ops = {
+        .get_func_proto         = tc_cls_act_func_proto,
+        .is_valid_access        = tc_cls_act_is_valid_access,
+        .convert_ctx_access     = tc_cls_act_convert_ctx_access,
+@@ -3312,28 +3312,28 @@ static const struct bpf_verifier_ops tc_cls_act_ops = {
+        .test_run               = bpf_prog_test_run_skb,
+ };
+ 
+-static const struct bpf_verifier_ops xdp_ops = {
++const struct bpf_verifier_ops xdp_prog_ops = {
+        .get_func_proto         = xdp_func_proto,
+        .is_valid_access        = xdp_is_valid_access,
+        .convert_ctx_access     = xdp_convert_ctx_access,
+        .test_run               = bpf_prog_test_run_xdp,
+ };
+ 
+-static const struct bpf_verifier_ops cg_skb_ops = {
++const struct bpf_verifier_ops cg_skb_prog_ops = {
+        .get_func_proto         = cg_skb_func_proto,
+        .is_valid_access        = sk_filter_is_valid_access,
+        .convert_ctx_access     = bpf_convert_ctx_access,
+        .test_run               = bpf_prog_test_run_skb,
+ };
+ 
+-static const struct bpf_verifier_ops lwt_inout_ops = {
++const struct bpf_verifier_ops lwt_inout_prog_ops = {
+        .get_func_proto         = lwt_inout_func_proto,
+        .is_valid_access        = lwt_is_valid_access,
+        .convert_ctx_access     = bpf_convert_ctx_access,
+        .test_run               = bpf_prog_test_run_skb,
+ };
+ 
+-static const struct bpf_verifier_ops lwt_xmit_ops = {
++const struct bpf_verifier_ops lwt_xmit_prog_ops = {
+        .get_func_proto         = lwt_xmit_func_proto,
+        .is_valid_access        = lwt_is_valid_access,
+        .convert_ctx_access     = bpf_convert_ctx_access,
+@@ -3341,73 +3341,12 @@ static const struct bpf_verifier_ops lwt_xmit_ops = {
+        .test_run               = bpf_prog_test_run_skb,
+ };
+ 
+-static const struct bpf_verifier_ops cg_sock_ops = {
++const struct bpf_verifier_ops cg_sock_prog_ops = {
+        .get_func_proto         = bpf_base_func_proto,
+        .is_valid_access        = sock_filter_is_valid_access,
+        .convert_ctx_access     = sock_filter_convert_ctx_access,
+ };
+ 
+-static struct bpf_prog_type_list sk_filter_type __ro_after_init = {
+-       .ops    = &amp;sk_filter_ops,
+-       .type   = BPF_PROG_TYPE_SOCKET_FILTER,
+-};
+-
+-static struct bpf_prog_type_list sched_cls_type __ro_after_init = {
+-       .ops    = &amp;tc_cls_act_ops,
+-       .type   = BPF_PROG_TYPE_SCHED_CLS,
+-};
+-
+-static struct bpf_prog_type_list sched_act_type __ro_after_init = {
+-       .ops    = &amp;tc_cls_act_ops,
+-       .type   = BPF_PROG_TYPE_SCHED_ACT,
+-};
+-
+-static struct bpf_prog_type_list xdp_type __ro_after_init = {
+-       .ops    = &amp;xdp_ops,
+-       .type   = BPF_PROG_TYPE_XDP,
+-};
+-
+-static struct bpf_prog_type_list cg_skb_type __ro_after_init = {
+-       .ops    = &amp;cg_skb_ops,
+-       .type   = BPF_PROG_TYPE_CGROUP_SKB,
+-};
+-
+-static struct bpf_prog_type_list lwt_in_type __ro_after_init = {
+-       .ops    = &amp;lwt_inout_ops,
+-       .type   = BPF_PROG_TYPE_LWT_IN,
+-};
+-
+-static struct bpf_prog_type_list lwt_out_type __ro_after_init = {
+-       .ops    = &amp;lwt_inout_ops,
+-       .type   = BPF_PROG_TYPE_LWT_OUT,
+-};
+-
+-static struct bpf_prog_type_list lwt_xmit_type __ro_after_init = {
+-       .ops    = &amp;lwt_xmit_ops,
+-       .type   = BPF_PROG_TYPE_LWT_XMIT,
+-};
+-
+-static struct bpf_prog_type_list cg_sock_type __ro_after_init = {
+-       .ops    = &amp;cg_sock_ops,
+-       .type   = BPF_PROG_TYPE_CGROUP_SOCK
+-};
+-
+-static int __init register_sk_filter_ops(void)
+-{
+-       bpf_register_prog_type(&amp;sk_filter_type);
+-       bpf_register_prog_type(&amp;sched_cls_type);
+-       bpf_register_prog_type(&amp;sched_act_type);
+-       bpf_register_prog_type(&amp;xdp_type);
+-       bpf_register_prog_type(&amp;cg_skb_type);
+-       bpf_register_prog_type(&amp;cg_sock_type);
+-       bpf_register_prog_type(&amp;lwt_in_type);
+-       bpf_register_prog_type(&amp;lwt_out_type);
+-       bpf_register_prog_type(&amp;lwt_xmit_type);
+-
+-       return 0;
+-}
+-late_initcall(register_sk_filter_ops);
+-
+ int sk_detach_filter(struct sock *sk)
+ {
+        int ret = -ENOENT;
+-- 
+2.11.0
+
+</pre>
+
+</div>
+<div class="msgButtons margintopdouble">
+<ul class="overflow">
+<li class="msgButtonItems"><a class="button buttonleft " accesskey="p" href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162501.html">Previous message</a></li>
+<li class="msgButtonItems textaligncenter"><a class="button" accesskey="c" href="https://www.mail-archive.com/netdev@vger.kernel.org/index.html#162502">View by thread</a></li>
+<li class="msgButtonItems textaligncenter"><a class="button" accesskey="i" href="https://www.mail-archive.com/netdev@vger.kernel.org/mail2.html#162502">View by date</a></li>
+<li class="msgButtonItems textalignright"><a class="button buttonright " accesskey="n" href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162543.html">Next message</a></li>
+</ul>
+</div>
+<a name="tslice"></a>
+<div class="tSliceList margintopdouble">
+<ul class="icons monospace">
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162501.html">[PATCH net-next v3 0/2] bpf: prog/map type reductions</a></span> <span class="sender italic">Johannes Berg</span></li>
+<li><ul>
+<li class="icons-email tSliceCur"><span class="subject">[PATCH net-next v3 1/2] bpf: remove struct bpf_pro...</span> <span class="sender italic">Johannes Berg</span></li>
+<li><ul>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162543.html">Re: [PATCH net-next v3 1/2] bpf: remove struct...</a></span> <span class="sender italic">Alexei Starovoitov</span></li>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162566.html">Re: [PATCH net-next v3 1/2] bpf: remove struct...</a></span> <span class="sender italic">Daniel Borkmann</span></li>
+</ul></li>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162503.html">[PATCH net-next v3 2/2] bpf: remove struct bpf_map...</a></span> <span class="sender italic">Johannes Berg</span></li>
+<li><ul>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162544.html">Re: [PATCH net-next v3 2/2] bpf: remove struct...</a></span> <span class="sender italic">Alexei Starovoitov</span></li>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162567.html">Re: [PATCH net-next v3 2/2] bpf: remove struct...</a></span> <span class="sender italic">Daniel Borkmann</span></li>
+<li class="icons-email"><span class="subject"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162727.html">Re: [PATCH net-next v3 2/2] bpf: remove struct...</a></span> <span class="sender italic">Johannes Berg</span></li>
+</ul>
+</li></ul>
+</li></ul>
+</div>
+<div class="overflow msgActions margintopdouble">
+<div class="msgReply">
+<h2>
+					Reply via email to
+</h2>
+<form method="POST" action="https://www.mail-archive.com/mailto.php">
+<input type="hidden" name="subject" value="[PATCH net-next v3 1/2] bpf: remove struct bpf_prog_type_list">
+<input type="hidden" name="msgid" value="20170410124431.4305-2-johannes@sipsolutions.net">
+<input type="hidden" name="relpath" value="netdev@vger.kernel.org/msg162502.html">
+<input type="submit" value=" Johannes Berg ">
+</form>
+</div>
+</div>
+</div>
+<div class="aside" role="complementary">
+<div class="logo">
+<a href="https://www.mail-archive.com/"><img src="./[PATCH net-next v3 1_2] bpf_ remove struct bpf_prog_type_list_files/logo.png" width="247" height="88" alt="The Mail Archive"></a>
+</div>
+<form class="overflow" action="https://www.mail-archive.com/search" method="get">
+<input type="hidden" name="l" value="netdev@vger.kernel.org">
+<label class="hidden" for="q">Search the site</label>
+<input class="submittext" type="text" id="q" name="q" placeholder="Search netdev">
+<input class="submitbutton" name="submit" type="image" src="./[PATCH net-next v3 1_2] bpf_ remove struct bpf_prog_type_list_files/submit.png" alt="Submit">
+</form>
+<div class="nav margintop" id="nav" role="navigation">
+<ul class="icons font16">
+<li class="icons-home"><a href="https://www.mail-archive.com/">The Mail Archive home</a></li>
+<li class="icons-list"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/">netdev - all messages</a></li>
+<li class="icons-about"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/info.html">netdev - about the list</a></li>
+<li class="icons-expand"><a href="https://www.mail-archive.com/search?l=netdev@vger.kernel.org&amp;q=subject:%22%5C%5BPATCH+net%5C-next+v3+1%5C%2F2%5C%5D+bpf%5C%3A+remove+struct+bpf_prog_type_list%22&amp;o=newest&amp;f=1" title="e" id="e">Expand</a></li>
+<li class="icons-prev"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162501.html" title="p">Previous message</a></li>
+<li class="icons-next"><a href="https://www.mail-archive.com/netdev@vger.kernel.org/msg162543.html" title="n">Next message</a></li>
+</ul>
+</div>
+<div class="listlogo margintopdouble">
+
+</div>
+<div class="margintopdouble">
+
+</div>
+</div>
+</div>
+<div class="footer" role="contentinfo">
+<ul>
+<li><a href="https://www.mail-archive.com/">The Mail Archive home</a></li>
+<li><a href="https://www.mail-archive.com/faq.html#newlist">Add your mailing list</a></li>
+<li><a href="https://www.mail-archive.com/faq.html">FAQ</a></li>
+<li><a href="https://www.mail-archive.com/faq.html#support">Support</a></li>
+<li><a href="https://www.mail-archive.com/faq.html#privacy">Privacy</a></li>
+<li class="darkgray">20170410124431.4305-2-johannes@sipsolutions.net</li>
+</ul>
+</div>
+
+
+</body></html>
