@@ -41,11 +41,7 @@ eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机�
 
 关于更详细的4.10和4.11的中分别如何注册和卸载eBPF prog type，请见Boesfs-in-Kernel开发文档。
 
-
 ## memlock的限制和eBPF Map大小
-
-
-
 
 ## eBPF的栈访问失败
 
@@ -64,3 +60,23 @@ eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机�
 ## eBPF Map Update失效
 
 ## nobody无法创建文件
+
+
+
+## 性能测试时大批量文件读写遇到crash问题
+
+问题1：strlen非法访问导致内核crash
+
+![](../images/遇到的困难/strlen1.png)
+
+![](../images/遇到的困难/strlen2.png)
+
+原因：kernel的get_path模块实现有问题，对Linux内核函数和内存分配机制不熟悉，提前释放了内存，导致内核内存非法访问。
+
+
+
+问题2：多次运行filebench的时，会出现内存耗尽的问题
+
+![](../images/遇到的困难/memout.png)
+
+原因：待查找
