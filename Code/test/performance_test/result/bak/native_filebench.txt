@@ -1,0 +1,29 @@
+测试环境：虚拟机 | 原生环境 | Debian 9 | Linux内核4.11.12 | 内存2GB | 处理器2个共4核 | 硬盘50G
+
+Filebench Version 1.5-alpha3
+0.000: Allocated 173MB of shared memory
+0.016: File-server Version 3.0 personality successfully loaded
+0.016: Populating and pre-allocating filesets
+0.045: bigfileset populated: 10000 files, avg. dir. width = 20, avg. dir. depth = 3.1, 0 leafdirs, 1240.757MB total size
+0.045: Removing bigfileset tree (if exists)
+0.052: Pre-allocating directories in bigfileset tree
+0.120: Pre-allocating files in bigfileset tree
+10.050: Waiting for pre-allocation to finish (in case of a parallel pre-allocation)
+10.051: Population and pre-allocation of filesets completed
+10.052: Starting 1 filereader instances
+11.093: Running...
+71.177: Run took 60 seconds...
+71.186: Per-Operation Breakdown
+statfile1            24822ops      413ops/s   0.0mb/s      0.0ms/op [0.01ms - 37.26ms]
+deletefile1          24821ops      413ops/s   0.0mb/s      0.3ms/op [0.03ms - 646.13ms]
+closefile3           24823ops      413ops/s   0.0mb/s      0.0ms/op [0.01ms - 23.29ms]
+readfile1            24823ops      413ops/s  53.7mb/s      2.8ms/op [0.01ms - 291.45ms]
+openfile2            24823ops      413ops/s   0.0mb/s      0.1ms/op [0.01ms - 123.79ms]
+closefile2           24823ops      413ops/s   0.0mb/s      0.0ms/op [0.01ms - 47.63ms]
+appendfilerand1      24823ops      413ops/s   3.2mb/s      9.7ms/op [0.01ms - 254.49ms]
+openfile1            24828ops      413ops/s   0.0mb/s      0.1ms/op [0.01ms - 127.41ms]
+closefile1           24828ops      413ops/s   0.0mb/s      0.0ms/op [0.01ms - 127.18ms]
+wrtfile1             24828ops      413ops/s  50.9mb/s     95.0ms/op [0.02ms - 880.10ms]
+createfile1          24872ops      414ops/s   0.0mb/s      1.3ms/op [0.02ms - 257.97ms]
+71.186: IO Summary: 273114 ops 4545.303 ops/s 413/826 rd/wr 107.9mb/s  36.5ms/op
+71.186: Shutting down processes

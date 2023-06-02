@@ -1,0 +1,30 @@
+Filebench Version 1.5-alpha3
+WARNING: Could not open /proc/sys/kernel/shmmax file!
+It means that you probably ran Filebench not as a root. Filebench will not increase shared
+region limits in this case, which can lead to the failures on certain workloads.
+0.000: Allocated 173MB of shared memory
+0.003: File-server Version 3.0 personality successfully loaded
+0.003: Populating and pre-allocating filesets
+0.015: bigfileset populated: 10000 files, avg. dir. width = 20, avg. dir. depth = 3.1, 0 leafdirs, 1240.757MB total size
+0.015: Removing bigfileset tree (if exists)
+0.017: Pre-allocating directories in bigfileset tree
+0.025: Pre-allocating files in bigfileset tree
+1.809: Waiting for pre-allocation to finish (in case of a parallel pre-allocation)
+1.809: Population and pre-allocation of filesets completed
+1.809: Starting 1 filereader instances
+2.831: Running...
+62.887: Run took 60 seconds...
+62.894: Per-Operation Breakdown
+statfile1            73275ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 11.12ms]
+deletefile1          73273ops     1220ops/s   0.0mb/s      0.2ms/op [0.01ms - 449.29ms]
+closefile3           73275ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms -  8.99ms]
+readfile1            73275ops     1220ops/s 159.6mb/s      0.3ms/op [0.00ms - 89.66ms]
+openfile2            73275ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 112.39ms]
+closefile2           73275ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms -  3.51ms]
+appendfilerand1      73275ops     1220ops/s   9.6mb/s      2.9ms/op [0.00ms - 147.33ms]
+openfile1            73277ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 71.73ms]
+closefile1           73277ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 40.99ms]
+wrtfile1             73277ops     1220ops/s 151.2mb/s     33.6ms/op [0.00ms - 335.40ms]
+createfile1          73325ops     1221ops/s   0.0mb/s      0.2ms/op [0.01ms - 102.94ms]
+62.894: IO Summary: 806079 ops 13421.828 ops/s 1220/2440 rd/wr 320.4mb/s  12.4ms/op
+62.894: Shutting down processes

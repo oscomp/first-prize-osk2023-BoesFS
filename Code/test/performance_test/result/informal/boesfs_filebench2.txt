@@ -1,0 +1,27 @@
+Filebench Version 1.5-alpha3
+0.000: Allocated 173MB of shared memory
+0.010: File-server Version 3.0 personality successfully loaded
+0.010: Populating and pre-allocating filesets
+0.024: bigfileset populated: 10000 files, avg. dir. width = 20, avg. dir. depth = 3.1, 0 leafdirs, 1240.757MB total size
+0.024: Removing bigfileset tree (if exists)
+0.027: Pre-allocating directories in bigfileset tree
+0.078: Pre-allocating files in bigfileset tree
+4.040: Waiting for pre-allocation to finish (in case of a parallel pre-allocation)
+4.042: Population and pre-allocation of filesets completed
+4.042: Starting 1 filereader instances
+5.069: Running...
+65.138: Run took 60 seconds...
+65.216: Per-Operation Breakdown
+statfile1            26688ops      444ops/s   0.0mb/s      0.1ms/op [0.00ms - 77.23ms]
+deletefile1          26682ops      444ops/s   0.0mb/s      0.5ms/op [0.01ms - 146.32ms]
+closefile3           26688ops      444ops/s   0.0mb/s      0.0ms/op [0.00ms -  3.61ms]
+readfile1            26688ops      444ops/s  57.3mb/s      3.3ms/op [0.01ms - 307.96ms]
+openfile2            26689ops      444ops/s   0.0mb/s      0.2ms/op [0.01ms - 123.51ms]
+closefile2           26689ops      444ops/s   0.0mb/s      0.0ms/op [0.00ms - 17.96ms]
+appendfilerand1      26689ops      444ops/s   3.5mb/s     10.2ms/op [0.01ms - 410.46ms]
+openfile1            26695ops      444ops/s   0.0mb/s      0.2ms/op [0.01ms - 135.01ms]
+closefile1           26695ops      444ops/s   0.0mb/s      0.0ms/op [0.00ms - 205.06ms]
+wrtfile1             26697ops      444ops/s  54.7mb/s     87.0ms/op [0.01ms - 1168.56ms]
+createfile1          26738ops      445ops/s   0.0mb/s      0.9ms/op [0.02ms - 247.27ms]
+65.216: IO Summary: 293638 ops 4883.726 ops/s 444/888 rd/wr 115.4mb/s  34.1ms/op
+65.217: Shutting down processes

@@ -1,0 +1,32 @@
+测试环境：虚拟机 | 原生环境 | Debian 9 | Linux内核4.11.12 | 内存2GB | 处理器2个共4核 | 硬盘50G
+
+Filebench Version 1.5-alpha3
+WARNING: Could not open /proc/sys/kernel/shmmax file!
+It means that you probably ran Filebench not as a root. Filebench will not increase shared
+region limits in this case, which can lead to the failures on certain workloads.
+0.000: Allocated 173MB of shared memory
+0.003: File-server Version 3.0 personality successfully loaded
+0.003: Populating and pre-allocating filesets
+0.013: bigfileset populated: 10000 files, avg. dir. width = 20, avg. dir. depth = 3.1, 0 leafdirs, 1240.757MB total size
+0.013: Removing bigfileset tree (if exists)
+0.015: Pre-allocating directories in bigfileset tree
+0.051: Pre-allocating files in bigfileset tree
+6.912: Waiting for pre-allocation to finish (in case of a parallel pre-allocation)
+6.912: Population and pre-allocation of filesets completed
+6.912: Starting 1 filereader instances
+7.942: Running...
+68.005: Run took 60 seconds...
+68.037: Per-Operation Breakdown
+statfile1            73303ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 23.52ms]
+deletefile1          73282ops     1220ops/s   0.0mb/s      1.7ms/op [0.01ms - 757.60ms]
+closefile3           73303ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 22.70ms]
+readfile1            73305ops     1220ops/s 159.5mb/s      0.6ms/op [0.00ms - 506.30ms]
+openfile2            73308ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 121.61ms]
+closefile2           73308ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms -  2.46ms]
+appendfilerand1      73308ops     1220ops/s   9.5mb/s      3.0ms/op [0.00ms - 689.78ms]
+openfile1            73312ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 87.58ms]
+closefile1           73312ops     1220ops/s   0.0mb/s      0.0ms/op [0.00ms - 10.94ms]
+wrtfile1             73312ops     1220ops/s 151.3mb/s     32.1ms/op [0.00ms - 996.68ms]
+createfile1          73353ops     1221ops/s   0.0mb/s      0.2ms/op [0.01ms - 202.05ms]
+68.037: IO Summary: 806406 ops 13424.933 ops/s 1220/2441 rd/wr 320.3mb/s  12.6ms/op
+68.037: Shutting down processes
