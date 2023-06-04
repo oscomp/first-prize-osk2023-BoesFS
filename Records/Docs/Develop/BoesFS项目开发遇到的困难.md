@@ -1,4 +1,20 @@
-## 编译Sandfs的整个项目
+# 项目遇到的困难
+
+## 困难列表
+
+- [x] 困难1：编译Sandfs的整个项目
+- [x] 困难2：sandfs 内核模块化问题
+- [x] 困难3：不同版本的Linux eBPF机制有了较大变化
+- [x] 困难4：memlock的限制和eBPF Map大小
+- [x] 困难5：eBPF的栈访问失败
+- [x] 困难6：内核写文件的的写阻塞问题
+- [x] 困难7：eBPF Map Update失效
+- [x] 困难8：nobody无法创建文件
+- [x] 困难9：性能测试时大批量文件读写遇到crash问题
+- [ ] 困难10：性能测试时遇到内存耗尽的问题
+- [ ] 困难11：性能测试时遇到性能测试时遇到读写失败和性能下降的问题
+
+## 困难1：编译Sandfs的整个项目
 
 3.28-4.2，使用20.04编译SandFS-Kernel，遇到gcc版本、i386和x86-64冲突，需要打patch等问题，到4.2日13点基本解决
 
@@ -8,7 +24,7 @@
 
 编译内核成功后编译LibSandFS失败，报错提示‘BPF_PROG_DETACH’ undeclared，原因是因为编译时内核头文件未安装，于4.6晚上编译成功
 
-## sandfs 内核模块化问题
+## 困难2：sandfs 内核模块化问题
 
 ### 内核符号丢失问题
 
@@ -18,7 +34,7 @@
 
 由于需要模块化编译sandfs，因此在编译内核时并未注册BPF_PROG_TYPE_SANDFS的helper function获取协议和验证函数，因此在装载sandfs模块时必须先注册相应的内容。而内核中本身只提供了用于注册的函数，而没有取消注册的函数，同时由于自己定义的bpf_prog_type_list sandfs_tl使用了初始化后只读机制使其不能取消注册，造成了装载模块时能注册而卸载模块时无法取消注册的情况。而helper function获取协议和验证函数无法在同一个类型上重复注册，因此导致了sandfs模块只能装入一次的问题。最后通过取消sandfs_tl的初始化后只读机制，并通过内核的链表操作函数编写了一个取消注册的函数在卸载模块的函数中调用成功解决问题。
 
-## 不同版本的Linux eBPF机制有了较大变化
+## 困难3：不同版本的Linux eBPF机制有了较大变化
 
 eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机制有较大差别。以bpf相关的一个文件syscall.c为例，从4.10.17只有1000行左右，到最新的6.2.11已经到了5325行。大体的机制不变，但增加了很多和项目无关的一些机制。此外，Linux eBPF以4.12版本为分界线，往下的支持eBPF prog types list结构，支持动态注册，往上则不再支持，只能在编译内核的时候写死在内核。
 
@@ -41,9 +57,9 @@ eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机�
 
 关于更详细的4.10和4.11的中分别如何注册和卸载eBPF prog type，请见Boesfs-in-Kernel开发文档。
 
-## memlock的限制和eBPF Map大小
+## 困难4：memlock的限制和eBPF Map大小
 
-## eBPF的栈访问失败
+## 困难5：eBPF的栈访问失败
 
 加载eBPF字节码时，爆出bpf_load_program() err=13，invalid indirect read from stack off - 264 + 0 size 256。由上下文指令可知这是在访问path时出错.
 由[eBPF verifier](https://kernel.org/doc/html//v6.2/bpf/verifier.html)可知
@@ -55,17 +71,17 @@ eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机�
 又比如尝试对ctx进行写操作，也不会通过verifier的is_valid_access的检测
 等等等
 
-## 内核写文件的的写阻塞问题
+## 困难6：内核写文件的的写阻塞问题
 
-## eBPF Map Update失效
+## 困难7：eBPF Map Update失效
 
-## nobody无法创建文件
+## 困难8：nobody无法创建文件
 
 
 
-## 性能测试时大批量文件读写遇到crash问题
+## 困难9：性能测试时大批量文件读写遇到crash问题
 
-问题1：strlen非法访问导致内核crash
+问题：strlen非法访问导致内核crash
 
 ![](../images/遇到的困难/strlen1.png)
 
@@ -75,8 +91,160 @@ eBPF在Linux内核源码的更新迭代很快，不同版本的部分实现机�
 
 
 
-问题2：多次运行filebench的时，会出现内存耗尽的问题
+## 困难10：性能测试时遇到内存耗尽的问题
+
+问题：多次运行filebench的时，会出现内存耗尽的问题
 
 ![](../images/遇到的困难/memout.png)
 
-原因：待查找
+下面是具体分析，以跑filebench为例。
+
+最初始的环境下，使用free命令，可以得到空闲内存大小为1227464B。
+
+![](../images/遇到的困难/free0.png)
+
+第一次运行`filebench -f fileserver.f`，运行过程中，使用free命令，可以得到空闲内存大小为85780B。
+
+![](../images/遇到的困难/free1.png)
+
+运行结束后，使用free命令，可以得到空闲内存大小为577568B。
+
+![](../images/遇到的困难/free2.png)
+
+如果不删除prealloc生成的tmp文件目录树，以后每次运行，空闲内存都是类似如上变化，不限次数。
+
+如果删除tmp目录，重新prealloc，那么该测试后，查看空闲内存为586800B。
+
+![](../images/遇到的困难/free3.png)
+
+再次运行该测试，就会出现内存耗尽的失败，如下所示。
+
+![](../images/遇到的困难/memout2.png)
+
+执行系统命令都会失败，如下图所示。
+
+![](../images/遇到的困难/memout3.png)
+
+查看空闲内存可以发现，内存已经近乎用尽，为79336B。
+
+![](../images/遇到的困难/free4.png)
+
+如果不使用BoesFS环境，或者不删除和重新生成tmp目录，则不会遇到这种情况。
+
+原因：**待查找**。目前可以看到的是cache变多了。目前感觉像是使用了BoesFS之后，文件的删除操作没有完全删除彻底？或者是使用了BoesFS之后，文件的创建操作（prealloc）,会让buff/cache增大。
+
+
+
+下面给出native环境下的对比结果，不会出现以上的问题：
+
+运行前：
+
+![](../images/遇到的困难/_native0.png)
+
+第一次运行
+
+![](../images/遇到的困难/_native_1.png)
+
+![](../images/遇到的困难/_native1.png)
+
+第二次运行
+
+![](../images/遇到的困难/_native_2.png)
+
+![](../images/遇到的困难/_native2.png)
+
+第三次运行
+
+![](../images/遇到的困难/_native_3.png)
+
+![](../images/遇到的困难/_native3.png)
+
+
+
+## 困难11：性能测试时遇到读写失败和性能下降的问题
+
+问题：不删除tmp目录情况下，多次重复运行filebench，遇到读写失败的问题
+
+具体描述如下，BoesFS环境下运行多次filebench如下：
+
+测试前，df查看为可用27G：
+
+![](../images/遇到的困难/df0.png)
+
+第一次测试，成功，性能较好，磁盘可用19G，减少8G左右
+
+![](../images/遇到的困难/success1.png)
+
+![](../images/遇到的困难/df1.png)
+
+第二次测试，成功，性能变差一档，磁盘可用13G，减少6G左右。
+
+![](../images/遇到的困难/success2.png)
+
+![](../images/遇到的困难/df2.png)
+
+第三次测试，成功，性能和第二次维持，磁盘可用6.7G，减少6G左右。
+
+![](../images/遇到的困难/success3.png)
+
+![](../images/遇到的困难/df3.png)
+
+第四次测试，成功，性能又变差一档，磁盘可用1.6G，减少5G左右。
+
+![](../images/遇到的困难/success4.png)
+
+![](../images/遇到的困难/df4.png)
+
+第五次测试，读写失败。看起来说是，磁盘空间不够了。
+
+![](../images/遇到的困难/fail1.png)
+
+第六次测试，读写失败，同第五次。
+
+![](../images/遇到的困难/fail2.png)
+
+使用df查看磁盘使用情况，磁盘使用已经满了。。
+
+![](../images/遇到的困难/df5.png)
+
+下面给出native环境的对比测试
+
+运行前：
+
+![](../images/遇到的困难/native0.png)
+
+第一次运行后：
+
+![](../images/遇到的困难/native_1.png)
+
+![](../images/遇到的困难/native1.png)
+
+第二次运行后：
+
+![](../images/遇到的困难/native_2.png)
+
+![](../images/遇到的困难/native2.png)
+
+第三次运行后：
+
+![](../images/遇到的困难/native_3.png)
+
+![](../images/遇到的困难/native3.png)
+
+第四次运行后：
+
+![](../images/遇到的困难/native_4.png)
+
+![](../images/遇到的困难/native4.png)
+
+第五次运行后：
+
+![](../images/遇到的困难/native_5.png)
+
+![](../images/遇到的困难/native5.png)
+
+第六次运行后：
+
+![](../images/遇到的困难/native_6.png)
+
+![](../images/遇到的困难/native6.png)
