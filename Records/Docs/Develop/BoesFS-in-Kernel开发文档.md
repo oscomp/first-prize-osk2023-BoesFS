@@ -712,7 +712,6 @@ boes    soft    memlock     512
     - 都是因为这个[patch](https://www.mail-archive.com/netdev@vger.kernel.org/msg162502.html)
     - 所以目前如果要在5.x版本注册新的bpf prog type，则必须将boesfs的bpf相关全部放入kernel，无法模块化插入。
   - linux kernel code : 4.1x. syscall.c
-
   ```c
   //  syscall.c
   void bpf_register_prog_type(struct bpf_prog_type_list *tl)

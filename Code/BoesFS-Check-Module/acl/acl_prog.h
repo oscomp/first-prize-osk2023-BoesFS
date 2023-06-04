@@ -12,6 +12,10 @@
 #include "ebpf_helper.h"     							//  你的bpf_helper.h路径
 
 /********* debug macro**********/
+
+#define TOTAL_MODEL 5
+#define TOTAL_RULE 32
+
 #define PRINTK(fmt, ...)                                               \
                 ({                                                      \
                         char ____fmt[] = fmt;                           \

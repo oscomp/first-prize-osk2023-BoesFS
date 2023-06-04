@@ -9,8 +9,6 @@
 #include <uapi/asm-generic/errno-base.h>
 #include "acl_prog.h"
 
-#define TOTAL_MODEL 5
-#define TOTAL_RULE 32
 
 /******************  MODEL **************/
 //  0 : request_definition ; 1: policy_definition ; 2: policy_effect ; 3: matchers
@@ -48,9 +46,10 @@ struct bpf_map_def SEC("maps") dir_map = {
 	.max_entries = TOTAL_RULE,
 };
 
-// //  p : 查找到的规则
-// //  op : 要进行判断的操作
-static int result(policy_t *p, boesfs_op_t op, int effect_model)
+//  规则命中时
+//  p : 查找到的规则
+//  op : 要进行判断的操作
+static int result_hit(policy_t *p, boesfs_op_t op, policy_effect_t effect_model)
 {
 	if (effect_model == EFFECT_ALLOW)
 	{
@@ -80,6 +79,12 @@ static int result(policy_t *p, boesfs_op_t op, int effect_model)
 	}
 }
 
+//  规则未命中时
+static int result_missed(policy_effect_t effect_model)
+{
+	return effect_model == EFFECT_DENY ? 0 : -1;
+}
+
 //  传入key : object name. 客体名称 , 在policy中查找是否存在该object的规则
 //  p, bob, data2, write
 //  深度优先原则
@@ -105,7 +110,7 @@ static int result(policy_t *p, boesfs_op_t op, int effect_model)
 //         - 查找dir map：在dir map中由深到浅查找path的所有父目录（遵循深度优先原则）
 //             - 如果找到，则规则命中。放行 or 拦截
 //             - 没找到，则规则未命中，放行。
-static int matcher_sub_obj_act(boesfs_op_t op, char *obj_name, int effect_model)
+static int matcher_sub_obj_act(boesfs_op_t op, char *obj_name, policy_effect_t effect_model)
 {
 	// DBG("matcher_sub_obj_act %s %d\n", obj_name, op);
 	if (effect_model == EFFECT_ALLOW || effect_model == EFFECT_DENY)
@@ -114,7 +119,7 @@ static int matcher_sub_obj_act(boesfs_op_t op, char *obj_name, int effect_model)
 		if (p != NULL)
 		{
 			// DBG("%s found in file map\n", obj_name);
-			return result(p, op, effect_model);
+			return result_hit(p, op, effect_model);
 		}
 		else
 		{
@@ -122,12 +127,12 @@ static int matcher_sub_obj_act(boesfs_op_t op, char *obj_name, int effect_model)
 			if (p == NULL)
 			{
 				// DBG("%s not found in dir map\n", obj_name);
-				return effect_model == EFFECT_DENY ? 0 : -1;
+				return result_missed(effect_model);
 			}
 			else
 			{
 				// DBG("%s found in dir map allow = %d , deny = %d\n", obj_name, p->allow, p->deny);
-				return result(p, op, effect_model);
+				return result_hit(p, op, effect_model);
 			}
 		}
 	}
@@ -139,13 +144,14 @@ static int matcher_sub_obj_act(boesfs_op_t op, char *obj_name, int effect_model)
 }
 
 //  matcher 1 : 12 . subject_name , object_name
-static int matcher_sub_obj(boesfs_op_t op, const char *obj_name, int effect_model)
+static int matcher_sub_obj(boesfs_op_t op, const char *obj_name, policy_effect_t effect_model)
 {
 	// DBG("matcher_sub_obj %s %d\n", obj_name, op);
 	policy_t *p = bpf_map_lookup_elem(&file_map, (void *)obj_name);
 	if (p != NULL)
 	{
 		// DBG("%s found in file map\n", obj_name);
+		//  result_hit
 		return effect_model == EFFECT_DENY ? -1 : 0;
 	}
 	else
@@ -154,11 +160,12 @@ static int matcher_sub_obj(boesfs_op_t op, const char *obj_name, int effect_mode
 		if (p == NULL)
 		{
 			// DBG("%s not found in dir map\n", obj_name);
-			return effect_model == EFFECT_DENY ? 0 : -1;
+			return result_missed(effect_model);
 		}
 		else
 		{
-			// DBG("%s found in dir map\n", obj_name);
+			//  DBG("%s found in dir map\n", obj_name);
+			//  result hit
 			return effect_model == EFFECT_DENY ? -1 : 0;
 		}
 	}
@@ -166,7 +173,7 @@ static int matcher_sub_obj(boesfs_op_t op, const char *obj_name, int effect_mode
 
 //  matcher2
 //  针对subject, 查找操作13
-static int matcher_sub_act(boesfs_op_t op, int effect_model)
+static int matcher_sub_act(boesfs_op_t op, policy_effect_t effect_model)
 {
 	// DBG("matcher_sub_act %d\n", op);
 	//  查找subject的权限bitmap
@@ -174,7 +181,7 @@ static int matcher_sub_act(boesfs_op_t op, int effect_model)
 	struct line *p = bpf_map_lookup_elem(&model_map, &idx);
 	if (p == NULL)
 	{
-		return effect_model == EFFECT_DENY ? 0 : -1;
+		return result_missed(effect_model);
 	}
 	else
 	{
@@ -196,7 +203,7 @@ static int matcher_sub_act(boesfs_op_t op, int effect_model)
 }
 
 //  init handlers and model var
-static int init(struct boesfs_args *ctx, int *match_model, int *effect_model)
+static int init(struct boesfs_args *ctx, matcher_t *match_model, policy_effect_t *effect_model)
 {
 	//  init matcher
 	model_map_idx_t idx = MATCHER_IDX;
@@ -222,8 +229,8 @@ static int init(struct boesfs_args *ctx, int *match_model, int *effect_model)
 int SEC("boesfs") boesfs_handler(struct boesfs_args *ctx)
 {
 	int op = ctx->op;
-	int match_model;
-	int effect_model;
+	matcher_t match_model;
+	policy_effect_t effect_model;
 	if (init(ctx, &match_model, &effect_model) == -1)
 	{
 		return -1;

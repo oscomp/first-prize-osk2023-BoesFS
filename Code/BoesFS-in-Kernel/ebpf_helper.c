@@ -136,8 +136,8 @@ BPF_CALL_2(bpf_boesfs_acl_dfs_path, void* ,p_map , void *,path)
 static const struct bpf_func_proto bpf_boesfs_acl_dfs_path_proto = {
 	.func		= bpf_boesfs_acl_dfs_path,
 	.gpl_only	= true,
-	.ret_type	= RET_PTR_TO_MAP_VALUE_OR_NULL,
-	.arg1_type  = ARG_CONST_MAP_PTR,
+	.ret_type	= RET_PTR_TO_MAP_VALUE_OR_NULL,		//  returns a pointer to map elem value or NULL
+	.arg1_type  = ARG_CONST_MAP_PTR,				//  const argument used as pointer to bpf_map
 	.arg2_type	= ARG_PTR_TO_MAP_KEY,
 };
 
