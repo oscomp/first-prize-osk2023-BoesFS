@@ -11,8 +11,8 @@
 BPF_CALL_3(bpf_boesfs_read_args, int, type , void * , dst , void * , src)
 {
 	int ret = -EINVAL;
-	int sz = sizeof (union_args);
-	void *args = &(((boesfs_args*)src)->args);
+	int sz = sizeof (union_args_t);
+	void *args = &(((boesfs_args_t*)src)->args);
 	
 	if(type == BOESFS_READ || type == BOESFS_WRITE){
 		struct read_boesfs_args *p_dst = dst;
@@ -190,7 +190,7 @@ const struct bpf_func_proto *boesfs_prog_func_proto(enum bpf_func_id func_id)
 static bool boesfs_prog_is_valid_access(int off, int size, enum bpf_access_type type,
 					enum bpf_reg_type *reg_type)
 {
-	if (off < 0 || off >= sizeof(boesfs_args))
+	if (off < 0 || off >= sizeof(boesfs_args_t))
 		return false;
 	//  只读
 	if (type != BPF_READ)
@@ -199,7 +199,7 @@ static bool boesfs_prog_is_valid_access(int off, int size, enum bpf_access_type 
 	if (off % size != 0)
 		return false;
 	//  bpf prog对于传入的ctx的访问范围不能超过struct boesfs_args
-	if (off + size > sizeof(boesfs_args))
+	if (off + size > sizeof(boesfs_args_t))
 		return false;
 	return true;
 }
