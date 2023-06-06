@@ -1,8 +1,8 @@
-cmd_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o := gcc -Wp,-MD,/home/boes/Code/boesfs/Code/BoesFS-Agent/src/.main.o.d -Wall -Wmissing-prototypes -Wstrict-prototypes -O2 -fomit-frame-pointer -std=gnu89 -fPIC -I./usr/include -I/home/boes/Code/boesfs/Code/BoesFS-Agent/include -I./samples/bpf -I./tools/lib -I./tools/lib/bpf     -c -o /home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o /home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.c
+cmd_/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o := gcc -Wp,-MD,/home/boes/GitLab/project/Code/BoesFS-Agent/src/.main.o.d -Wall -Wmissing-prototypes -Wstrict-prototypes -O2 -fomit-frame-pointer -std=gnu89 -fPIC -I./usr/include -I/home/boes/GitLab/project/Code/BoesFS-Agent/include -I./samples/bpf -I./tools/lib -I./tools/lib/bpf     -c -o /home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o /home/boes/GitLab/project/Code/BoesFS-Agent/src/main.c
 
-source_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o := /home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.c
+source_/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o := /home/boes/GitLab/project/Code/BoesFS-Agent/src/main.c
 
-deps_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o := \
+deps_/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o := \
   /usr/include/stdc-predef.h \
   /usr/include/stdlib.h \
   /usr/include/features.h \
@@ -39,10 +39,10 @@ deps_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o := \
   /usr/include/x86_64-linux-gnu/bits/stdio_lim.h \
   /usr/include/x86_64-linux-gnu/bits/sys_errlist.h \
   /usr/include/x86_64-linux-gnu/bits/stdio.h \
-  /home/boes/Code/boesfs/Code/BoesFS-Agent/include/utils.h \
-  /home/boes/Code/boesfs/Code/BoesFS-Agent/include/interact.h \
-  /home/boes/Code/boesfs/Code/BoesFS-Agent/include/non_interact.h \
+  /home/boes/GitLab/project/Code/BoesFS-Agent/include/utils.h \
+  /home/boes/GitLab/project/Code/BoesFS-Agent/include/interact.h \
+  /home/boes/GitLab/project/Code/BoesFS-Agent/include/non_interact.h \
 
-/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o: $(deps_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o)
+/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o: $(deps_/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o)
 
-$(deps_/home/boes/Code/boesfs/Code/BoesFS-Agent/src/main.o):
+$(deps_/home/boes/GitLab/project/Code/BoesFS-Agent/src/main.o):

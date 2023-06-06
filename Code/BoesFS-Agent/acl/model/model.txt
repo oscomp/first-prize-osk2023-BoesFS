@@ -1,11 +1,11 @@
 [request_definition]
-r = obj, act
+r = sub, obj, act
 
 [policy_definition]
-p = obj, act
+p = sub,obj, act
 
 [policy_effect]
 e = !some(where (p.eft == deny))
 
 [matchers]
-m =  r.obj == p.obj && r.act == p.act
+m =  r.sub == p.sub && r.obj == p.obj && r.act == p.act

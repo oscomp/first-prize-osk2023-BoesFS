@@ -1,6 +1,0 @@
-/bin/bash,lookup,/home/boes/lookup.txt,0
-/bin/bash,lookup,/home/boes/test,0
-/bin/bash,lookup,/home/boes/lookup.txt,257
-/bin/bash,lookup,/home/boes/test,0
-/bin/bash,lookup,/home/boes/test,769
-/bin/bash,lookup,/home/boes/lookup.txt,769
