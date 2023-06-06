@@ -51,7 +51,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 - ③BoesFS-Check-Module，提供基本的API导出和ACL的实现，是安全检查规则的主要逻辑。
 - ④Few-Motify-in-Kernel，为了能够实现BoesFS项目所需的eBPF功能，对原生Linux内核所做的必要的修改。
 
-    具体详细的架构设计参考[架构设计文档](./Records/Docs/Develop/BoesFS项目架构和设计.md)。
+  具体详细的架构设计参考[架构设计文档](./Records/Docs/Develop/BoesFS项目架构和设计.md)。
 
 ### 三、项目目标
 
@@ -137,9 +137,9 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 | IO总带宽（mb/s）        | 170.900  | 137.000  | -19.8%  |
 | 流操作响应时间（ms/op） | 23.333   | 28.933   | -24.0%  |
 
-​		上表是初赛阶段的BoesFS的性能测试结果。初赛阶段所实现的BoesFS带来的性能开销在20% - 24%以内。值得一提的是，后续阶段我们会解决BoesFS存在的内存耗尽和磁盘耗尽的问题，BoesFS带来的性能开销会比这个数值更为降低。
+    上表是初赛阶段的BoesFS的性能测试结果。初赛阶段所实现的BoesFS带来的性能开销在20% - 24%以内。值得一提的是，后续阶段我们会解决BoesFS存在的内存耗尽和磁盘耗尽的问题，BoesFS带来的性能开销会比这个数值更为降低。
 
-​	与一些其他传统的安全访问控制方法的开销进行对比，以①SCI（基于PTRACE），②用户态沙盒（基于FUSE）为例，可以看到基于eBPF和WrapFS内核态文件系统的方式有很好的性能优势。
+    与一些其他传统的安全访问控制方法的开销进行对比，以①SCI（基于PTRACE），②用户态沙盒（基于FUSE）为例，可以看到基于eBPF和WrapFS内核态文件系统的方式有很好的性能优势。
 
 | 安全访问控制方式 | 基于的方式                 | 性能开销 |
 | ---------------- | -------------------------- | -------- |
@@ -176,7 +176,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
     - 查看审计日志功能
 - 假设你是系统管理员root：不想再使用boesfs服务，卸载内核模块，还原最原始的native环境
 
-### 六、项目文档 / BoesFS Pages
+### 七、项目文档 / BoesFS Pages
 
 #### 初赛文档PDF
 
@@ -185,6 +185,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 #### BoesFS Pages
 
 - 1 项目索引
+
   - [1.1 BoesFS项目代码](./Code)
   - [1.2 BoesFS项目测试代码](./Code/test)
   - [1.3 项目问题寻求帮助](./Records/QA)（TODO！！）
@@ -193,6 +194,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
     - [1.5.1 BoesFS · GitLab 比赛验收仓库](https://gitlab.eduxiji.net/202318123111316/project1466467-176078)
     - [1.5.2 BoesFS · Gitee 日常开发仓库](https://gitee.com/yang-darong/boesfs)
 - [2 项目内容](./Records/Docs/Task)
+
   - [2.1 项目介绍](./Records/Docs/Task/项目介绍.md)
   - [2.2 项目分工情况](./Records/Docs/Task/项目分工.md)
   - [2.3 项目进度同步](./Records/Docs/Task/进度同步.md)
@@ -221,7 +223,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 - [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)（TODO）
 - [7 BoesFS项目开发过程遇到的困难](./Records/Docs/Develop/BoesFS项目开发遇到的困难.md)
 
-### 七、目录索引
+### 八、目录索引
 
 ```shell
 .
