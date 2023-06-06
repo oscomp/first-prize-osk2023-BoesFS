@@ -1,5 +1,13 @@
 ### 环境搭建
 
+**项目环境选择**
+
+由于BoesFS项目需要新增一种ebpf prog类型，因此在选择Linux内核版本的时候，考虑到4.12.0及以上的版本的Linux内核将ebpf prog的各个类型维护为静态数组，而4.11.12及以下的版本将ebpf prog类型维护为双向链表，初赛阶段，即BoesFS项目（Flexible）采用了4.11.12版本的Linux内核。
+
+而在Linux发行版的选择上，考虑到赛题中给出的serverless环境，BoesFS综合主流云服务器商提供的服务器环境和Serverless环境，最终选择了Debian。而降级内核版本可能会引起操作系统的直接崩溃，因此BoesFS项目（Flexible）使用内核版本为4.9.0的Debian 9作为开发环境，BoesFS项目（Normal）预计使用内核版本为5.10.162的Debian 11作为开发环境。
+
+在Wrapfs的选择上，BoesFS项目尽可能使用了最贴近对应版本内核的Wrapfs，BoesFS项目（Flexible）使用版本为4.11的Wrapfs，BoesFS项目（Normal）预计使用版本为5.10的Wrapfs作为开发环境。
+
 **项目环境概述**
 
 | Linux发行版 | Linux内核版本 | Wrapfs版本 | 环境目的                                         |
@@ -474,9 +482,6 @@ make menuconfig
 
 ```shell
 make -j4
-```
-
-```shell
 sudo make modules_install -j4
 make headers_install
 sudo make install -j4

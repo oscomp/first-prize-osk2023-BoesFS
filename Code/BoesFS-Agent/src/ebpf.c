@@ -10,9 +10,7 @@
 #include <sys/stat.h>
 #include <sys/resource.h>
 
-/***
- * TODO:接口可能要修改
-*/
+
 #include <ebpf.h>
 #include <libbpf.h>
 #include <bpf_load.h>
@@ -90,7 +88,7 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	//储存规则
 	map_idx = 0;
 	// 打开规则文件
-	info("open model file\n");
+	// info("open model file\n");
 	f = fopen(model_file,"r");
 	if(!f)
 	{
@@ -99,14 +97,14 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	}
 	// 判断请求定义格式是否正确
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	if(memcmp(buf, "[request_definition]", 20))
 	{
 		strcpy(err, "no [request_definition]\n");
 		return 1;
 	}
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	str_handle(buf);
 	if(memcmp(buf, "r=", 2))
 	{
@@ -137,16 +135,16 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	}
 	// 判断策略定义格式是否正确
 	fgets(buf, 3, f);
-	info(buf);
+	// info(buf);
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	if(memcmp(buf, "[policy_definition]", 19))
 	{
 		strcpy(err, "no [policy_definition]");
 		return 1;
 	}
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	str_handle(buf);
 	if(memcmp(buf, "p=", 2))
 	{
@@ -193,9 +191,9 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	}
 	// 判断策略结果格式是否正确
 	fgets(buf, 3, f);
-	info(buf);
+	// info(buf);
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	if(memcmp(buf, "[policy_effect]", 15))
 	{
 		strcpy(err, "no [policy_effect]");
@@ -203,7 +201,7 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	}
 	// 读取策略结果
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	str_handle(buf);
 	if(!memcmp(buf, "e=some(where(p.eft==allow))", 27))
 		p_eff.args[0] = EFFECT_ALLOW;
@@ -224,9 +222,9 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	}
 	// 判断匹配逻辑格式是否正确
 	fgets(buf, 3, f);
-	info(buf);
+	// info(buf);
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	if(memcmp(buf, "[matchers]", 10))
 	{
 		strcpy(err, "no [matchers]");
@@ -235,7 +233,7 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	// 读取匹配逻辑
 	
 	fgets(buf, 512, f);
-	info(buf);
+	// info(buf);
 	str_handle(buf);
 	if(!memcmp(buf, "m=r.sub==p.sub&&r.obj==p.obj&&r.act==p.act", 42))
 		matchers.args[0] = SUB_OBJ_ACT;
@@ -263,7 +261,7 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	//储存策略
 	model_key = EXTRA_IDX;
 	// 打开策略文件
-	info("open policy file\n");
+	// info("open policy file\n");
 	f = fopen(policy_file,"r");
 	if(!f)
 	{
@@ -274,8 +272,8 @@ int read_acl(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char *err
 	while(fgets(buf, 512, f) != NULL)
 	{
 		int result;
-		info(buf);
-		info("\n");
+		// info(buf);
+		// info("\n");
 		str_handle(buf);
 		if(memcmp(buf, "p,", 2))
 			continue;

@@ -42,7 +42,7 @@ class TestAcl:
             pickle.dump(self.nonExist, f2)
         f2.close()
         
-        os.system("./boesfs -a -d /home/boes -l -v python3.10 main.py")
+        os.system("./boesfs -a -d /home/boes -l python3.10 main.py")
 
 
     def create_dirs(self, inode: Inode, depth: int, subDirCnt: int, subFileCnt: int):

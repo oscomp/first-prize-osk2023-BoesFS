@@ -1,3 +1,7 @@
-# 不允许 write /home/boes/test3下的，但是允许write /home/boes/test3/sub/b.txt
-p, /bin/bash, /home/boes/test3/sub/b.txt , rmdir(其实这个deny应当是全0，这里只是随便填一个，可以考虑用default关键字代表), file, deny
-p, /bin/bash, /home/boes/test3, write,  dir, deny
+p, /bin/bash, /home/boes/lookup.txt , lookup , file , deny
+p, /bin/bash, /home/boes/read.txt , read ,  file , deny
+p, /bin/bash, /home/boes/write.txt, write,  file , deny
+p, /bin/bash, /home/boes/open.txt, open, file , deny
+p, /bin/bash, /home/boes/unlink.txt,unlink, file , deny
+p, /bin/bash, /home/boes/m_dir,mkdir, file , deny
+p, /bin/bash, /home/boes/rm_dir,rmdir, file , deny   

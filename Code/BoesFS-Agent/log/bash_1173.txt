@@ -1,0 +1,2 @@
+/bin/bash,lookup,/home/boes/lookup.txt,0
+/bin/bash,read,/home/boes/read.txt,131072,0

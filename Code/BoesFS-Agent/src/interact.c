@@ -442,8 +442,8 @@ void interactive(void)
         switch (choice)
         {
             case 1:
-                yes = get_yn("Use ACL mode (default User-defined-prog mode)?[Y/n]");
-                if(!yes)
+                yes = get_yn("Use User-defined-prog mode (default ACL mode)?[Y/n]");
+                if(yes)
                 {
                     status.is_ACL = 0;
                     memcpy(status.prog, "prog/user_prog.o", PATH_MAX_SUPP);

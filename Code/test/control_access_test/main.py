@@ -24,6 +24,7 @@ class Test:
         f2.close()
         # 测试
         self.all_access()
+        self.logger.info(f"Test passed!!!")
 
     def all_access(self):
         """

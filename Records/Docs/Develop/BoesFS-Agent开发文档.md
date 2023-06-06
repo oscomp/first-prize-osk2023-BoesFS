@@ -138,7 +138,7 @@ void interactive(void)
 
 菜单如下所示：
 
-* 待补充图片
+![菜单](../images/BoesFS-Agent/菜单.png)
 
 目前在菜单中共设置了8个功能，分别为
 1）设置ebpf prog程序的使用模式
@@ -313,7 +313,7 @@ run_elf_boesfs()在P1中，其要输出到屏幕上的信息全部通过管道�
 由于若用户要向文件系统传递参数，只能在调用mount()的时候传递。而为了一次传递所有BoesFS-in-Kernel需要的所有参数，BoesFS-Agent做了如下设计：①要让BoesFS-in-Kernel能对不可信二进制程序在挂载点下的文件操作进行检查，boesfs文件系统本身需要对bpf prog字节码的使用，因此传递的参数包括该bpf prog的文件描述符；②为了实现BoesFS-in-Kernel能够通过判断触发安全警报次数的功能杀死子进程的功能，boesfs文件系统需要得到设定的触发阈值和进程pid，因此这两项也加入参数中；③若用户要启用日志功能，那么也要告知BoesFS-in-Kernel是否使用日志功能，以及日志文件的地址（为了不使地址过长导致内核的过大开销，BoesFS限定log文件路径长度不超过64字节），因此参数中还包含以上两个参数；④由于acl模式下可能bpf prog需要使用不可信二进制程序的名字，因此也将其传递给BoesFS-in-Kernel。最终得到的参数列表如下：
 
 |字段|类型|含义|
-|-|-|
+|-|-|-|
 |fd|int|加载的bpf prog的文件描述符|
 |pid|pid_t|运行不可信二进制程序的进程的pid|
 |kill|int|触发安全警报次数的阈值（0为不开启该功能）|
@@ -404,7 +404,12 @@ void non_interactive(int argc, char *argv[])
     info("Welcome to BoesFS-Agent!\n");
     if(stat("./log", &ststat) || !S_ISDIR(ststat.st_mode))
         mkdir("./log", 0774);
-    while ((opt = getopt(argc, argv, "+d:u::vk::la::")) != -1){ // ....
+    while ((opt = getopt(argc, argv, "+d:u::vk::la::")) != -1){
+        switch (opt)
+        {
+            //...
+        default: usage(argv[0]);
+        }
     }
     // ....
 }
@@ -417,7 +422,7 @@ void non_interactive(int argc, char *argv[])
         usage(argv[0]);
     ctx = ebpf_init(status.prog);
     // ...
-    if(is_ACL) read_acl(ctx, "./model.txt", "./policy.txt",/*...*/);
+    if(is_ACL) read_acl(ctx, "./acl/model/model.txt", "./acl/model/policy.txt",/*...*/);
     else // user-defined code
 ```
 
@@ -432,7 +437,7 @@ void non_interactive(int argc, char *argv[])
 BoesFS-Agent维护一个结构体ebpf_ctxtext_t来方便用户态来使用bpf prog和bpf map，该结构体如下：
 
 |字段|类型|含义|
-|-|-|
+|-|-|-|
 |ctrl_fd|int|加载的bpf prog的文件描述符|
 |date_fd[MAX_MAPS]|int|加载的bpf map的文件描述符|
 

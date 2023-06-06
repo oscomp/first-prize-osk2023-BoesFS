@@ -1,0 +1,5 @@
+/bin/bash,read,/home/boes/read.txt,131072,0
+/bin/bash,open,/home/boes/open.txt
+/bin/bash,open,/home/boes/open.txt
+/bin/bash,rmdir,/home/boes/rm_dir
+/bin/bash,mkdir,/home/boes/m_dir,493

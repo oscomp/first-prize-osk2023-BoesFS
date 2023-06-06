@@ -1,0 +1,11 @@
+/bin/bash,read,/home/boes/.bashrc,3526,0
+/bin/bash,read,/home/boes/.bash_history,10843,0
+/bin/bash,read,/home/boes/.bash_history,10843,0
+/bin/bash,lookup,/home/boes/test,0
+/bin/bash,read,/home/boes/read.txt,131072,0
+/bin/bash,unlink,/home/boes/read.txt
+/bin/bash,write,/home/boes/read.txt,4,0
+/bin/bash,unlink,/home/boes/test1/a.txt
+/bin/bash,unlink,/home/boes/test1/a.txt
+/bin/bash,write,/home/boes/.bash_history,300,0
+/bin/bash,read,/home/boes/.bash_history,10843,0

@@ -127,7 +127,7 @@ BPF_CALL_2(bpf_boesfs_acl_dfs_path, void* ,p_map , void *,path)
 	while(parent[1] != '\0' && t == NULL && (++depth < 10))
 	{
 		skipelem(parent);
-		t = k_bpf_map_lookup_elem_proto->func(p_map,parent,0,0,0);
+		t = k_bpf_map_lookup_elem_proto->func((void*)p_map,(void*)parent,0,0,0);
 		// printk("parent %s t %p\n",parent,t);
 	}
 	return t;

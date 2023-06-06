@@ -1,0 +1,12 @@
+/bin/bash,lookup,/home/boes/Code,17
+/bin/bash,lookup,/home/boes/Code,17
+/bin/bash,lookup,/home/boes/.bashrc,257
+/bin/bash,lookup,/home/boes/.bash_history,257
+/bin/bash,lookup,/home/boes/.bash_history,1
+/bin/bash,lookup,/home/boes/.profile,0
+/bin/bash,lookup,/home/boes/.wget-hsts,0
+/bin/bash,lookup,/home/boes/BoesFS-Agent,0
+/bin/bash,lookup,/home/boes/rm_dir,0
+/bin/bash,lookup,/home/boes/read.txt,0
+/bin/bash,lookup,/home/boes/mmm,0
+/bin/bash,lookup,/home/boes/.bash_history,1

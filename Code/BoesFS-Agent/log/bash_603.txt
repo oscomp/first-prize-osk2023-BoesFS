@@ -1,0 +1,5 @@
+/bin/bash,write,/home/boes/read.txt,7,0
+/bin/bash,write,/home/boes/qu.sh,7,0
+/bin/bash,unlink,/home/boes/qu.sh
+/bin/bash,unlink,/home/boes/test0/B/a.txt
+/bin/bash,write,/home/boes/.bash_history,138,0

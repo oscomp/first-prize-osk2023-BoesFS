@@ -1,0 +1,5 @@
+/bin/bash,write,/home/boes/test3/b.txt,8,0
+/bin/bash,write,/home/boes/test3/c.txt,8,0
+/bin/bash,unlink,/home/boes/test3/b.txt
+/bin/bash,unlink,/home/boes/test3/sub/c.txt
+/bin/bash,write,/home/boes/test3/sub/b.txt,4,0

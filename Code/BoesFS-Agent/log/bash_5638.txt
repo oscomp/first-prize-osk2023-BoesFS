@@ -1,0 +1,6 @@
+/bin/bash,lookup,/home/boes/test/e.sh,0
+/bin/bash,lookup,/home/boes/test/sub2,0
+/bin/bash,lookup,/home/boes/test/a.txt,0
+/bin/bash,lookup,/home/boes/test/sub,0
+/bin/bash,lookup,/home/boes/test/sub,1
+/bin/bash,lookup,/home/boes/test/sub,1

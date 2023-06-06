@@ -1,0 +1,11 @@
+p, /bin/bash, /home/boes/test3/sub/b.txt , unlink , file, deny
+p, /bin/bash, /home/boes/test3, write,  dir, deny
+p, /bin/bash, /home/boes/test3, unlink,  dir, deny
+
+p, /bin/bash, /home/boes/test3/sub/b.txt , unlink , file, deny
+p, /bin/bash, /home/boes/test3, write,  dir, deny
+p, /bin/bash, /home/boes/test3, unlink,  dir, deny
+
+p, /bin/bash, /home/boes/test0/A , lookup, file, deny
+p, /bin/bash, /home/boes/test0/a.txt , lookup,  file, deny
+p, /bin/bash, /home/boes/test0/B, open,  file, deny

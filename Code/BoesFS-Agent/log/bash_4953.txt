@@ -1,0 +1,11 @@
+/bin/bash,lookup,/home/boes/Code,17
+/bin/bash,lookup,/home/boes/Code,17
+/bin/bash,lookup,/home/boes/.bashrc,257
+/bin/bash,lookup,/home/boes/.bash_history,257
+/bin/bash,lookup,/home/boes/.bash_history,1
+/bin/bash,open,/home/boes
+/bin/bash,open,/home/boes
+/bin/bash,lookup,/home/boes/.bash_history,1
+/bin/bash,lookup,/home/boes/.bash_history,769
+/bin/bash,lookup,/home/boes/.bash_history,1
+/bin/bash,lookup,/home/boes/.bash_history,257

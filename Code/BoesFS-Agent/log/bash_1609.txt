@@ -1,0 +1,3 @@
+/bin/bash,write,/home/boes/test/e.sh,11,0
+/bin/bash,write,/home/boes/test/a.txt,16,0
+/bin/bash,write,/home/boes/test/sub2/d.txt,16,0

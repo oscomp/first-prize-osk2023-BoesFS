@@ -1,0 +1,1 @@
+cmd_/home/boes/Code/boesfs/Code/BoesFS-in-Kernel/boesfs.ko := ld -r -m elf_x86_64 -T ./scripts/module-common.lds --build-id  -o /home/boes/Code/boesfs/Code/BoesFS-in-Kernel/boesfs.ko /home/boes/Code/boesfs/Code/BoesFS-in-Kernel/boesfs.o /home/boes/Code/boesfs/Code/BoesFS-in-Kernel/boesfs.mod.o ;  true
