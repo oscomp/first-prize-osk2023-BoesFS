@@ -1,2 +1,0 @@
-/bin/bash,write,/home/boes/test3/b.txt,11,0
-/bin/bash,unlink,/home/boes/test3/sub/b.txt

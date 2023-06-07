@@ -1,0 +1,6 @@
+/bin/bash,lookup,/home/boes/lookup.txt,1
+/bin/bash,write,/home/boes/write.txt,7,0
+/bin/bash,read,/home/boes/read.txt,131072,0
+/bin/bash,mkdir,/home/boes/m_dir,493
+/bin/bash,rmdir,/home/boes/rm_dir
+/bin/bash,lookup,/home/boes/lookup.txt,0

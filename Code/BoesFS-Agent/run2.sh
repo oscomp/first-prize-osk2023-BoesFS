@@ -1,1 +1,0 @@
-./boesfs -a -d /home/boes -v /bin/bash
