@@ -192,7 +192,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 
   - [1.1 BoesFS项目代码](./Code)
   - [1.2 BoesFS项目测试代码](./Code/test)
-  - [1.3 项目问题寻求帮助](./Records/QA)（TODO！！）
+  - [1.3 项目问题寻求帮助](./Records/QA)
   - [1.4 项目每周会议纪要](./Records/Meeting-Minutes)
   - 1.5 BoesFS项目维护仓库
     - [1.5.1 BoesFS · GitLab 比赛验收仓库](https://gitlab.eduxiji.net/202318123111316/project1466467-176078)
@@ -224,7 +224,7 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 
   - [5.1 BoesFS性能测试文档](./Records/Docs/Develop/BoesFS性能测试文档.md)
   - [5.2 BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
-- [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)（TODO）
+- [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)
 - [7 BoesFS项目开发过程遇到的困难](./Records/Docs/Develop/BoesFS项目开发遇到的困难.md)
 
 ### 八、目录索引
