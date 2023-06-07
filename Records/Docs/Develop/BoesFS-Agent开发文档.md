@@ -150,7 +150,7 @@ void interactive(void)
 7）打印运行的不可信二进制程序的输出信息
 8）退出程序
 
-**设置ebpf prog程序的使用模式**分为用户自定义模式和ACL模型控制模式，程序启动时默认使用ACL模型控制模式（status结构体中的is_ACL为1）。在选择用户自定义模式时，BoesFS-Agent会开启一个新的进程，将prog目录下的user_prog.c文件编译而成user_prog.o，并将主程序的ebpf prog程序的路径改为prog/user_prog.o，因此用户在选择该模式前，应该在prog目录下自行编写好user_prog.c（BoesFS-Check-Module中已提供一个默认的user_prog.c文件）。在选择ACL模型控制模式时，BoesFS-Agent会将主程序的ebpf prog程序的路径改为prog/acl_prog.o，该acl_prog.o在BoesFS-Agent安装时就会默认由prog目录下的acl_prog.c编译而成。用户自定义模式的程序逻辑如下：
+**设置ebpf prog程序的使用模式**分为用户自定义模式和ACL模型控制模式，程序启动时默认使用ACL模型控制模式（status结构体中的is_ACL为1）。在选择用户自定义模式时，BoesFS-Agent会开启一个新的进程，将prog目录下的user_prog.c文件编译而成user_prog.o，并将主程序的ebpf prog程序的路径改为prog/user_prog.o，因此用户在选择该模式前，应该在prog目录下自行编写好user_prog.c（BoesFS-Check-Module中已提供一个默认的user_prog.c文件）。在选择ACL模型控制模式时，BoesFS-Agent会将主程序的ebpf prog程序的路径改为acl/prog/acl_prog.o，该acl_prog.o在BoesFS-Agent安装时就会默认由prog目录下的acl_prog.c编译而成。用户自定义模式的程序逻辑如下：
 
 ```c
 int make_prog_u() {
@@ -484,15 +484,15 @@ m = {比较字段}
 ```txt
 sub, act
 ```
-规则类型分为两种：黑名单规则和白名单规则，其中黑名单规则对应的字符串为"e=!some(where(p.eft==deny))"，白名单对应的字符串为"e=some(where(p.eft==allow))"。
+规则类型分为两种：黑名单规则和白名单规则，其中黑名单规则对应的字符串为"e=!some(where(p.eft\==deny))"，白名单对应的字符串为"e=some(where(p.eft\==allow))"。
 
 比较字段分为四类，对应的字符串和比较规则如下所示：
 |字符串|比较规则|
 |-|-|
-|r.sub==p.sub&&r.obj==p.obj&&r.act==p.act|二进制文件名，路径和文件操作都对应相等|
-|r.sub==p.sub&&r.obj==p.obj|二进制文件名和路径都对应相等|
-|r.sub==p.sub&&r.act==p.act|二进制文件名和文件操作都对应相等|
-|r.obj==p.obj&&r.act==p.act|路径和文件操作都对应相等|
+|r.sub\==p.sub&&r.obj\==p.obj&&r.act\==p.act|二进制文件名，路径和文件操作都对应相等|
+|r.sub\==p.sub&&r.obj\==p.obj|二进制文件名和路径都对应相等|
+|r.sub\==p.sub&&r.act\==p.act|二进制文件名和文件操作都对应相等|
+|r.obj\==p.obj&&r.act\==p.act|路径和文件操作都对应相等|
 
 以上的识别结果将被存入到acl_prog.o中的model map中，acl_prog.o将根据该结果得到安全检查的规则（**详情见BoesFS-Check-Module开发文档**）
 
