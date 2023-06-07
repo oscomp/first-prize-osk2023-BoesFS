@@ -218,3 +218,83 @@ p, {不可信二进制程序名,} {路径名, } {文件操作, } [file/dir] , [a
 
 字段[allow/deny]必须添加，若使用allow字段，则仅当使用白名单规则时，该规则生效，即允许该不可信二进制程序对该路径/子目录和文件进行该文件操作，若使用deny字段，则仅当使用黑名单规则时，该规则生效，即禁止该不可信二进制程序对该路径/子目录和文件进行该文件操作。
 
+## 示例
+
+下面给出几个使用示例
+
+- （1）例如 不允许 write 和 unlink /home/boes/test 目录下的子文件和子目录，但是特别的，允许write /home/boes/test/sub/b.txt
+    - 对此，我们model.txt采用黑名单策略，
+    - 将b.txt的 unlink deny 填写进file map中；同时，在dir map中添写test目录下的unlink 和 write deny。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/soa_d.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p1.png)
+    - 由上述匹配机制可知，当访问test目录下的子文件/目录时，会命中到dir map中对于/home/boes/test的ACL rule；但是访问其下的sub/b.txt时，会命中到file map中的ACL rule。故遵循实现的深度优先原则，可以实现上述需求。
+    - 效果图如下，符合预期，实现需求
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r1.png)
+
+
+
+
+- （2）例如 需要仅允许 /home/boes/test 及其之下的所有子目录和子文件 均可 被找到。
+    - 对此，我们采用白名单策略。
+    - 将/home/boes的open，/home/boes/test的 lookup 以及 open allow 填入file map；同时，在dir map中填写/home/boes/test 的 lookup 以及 open 的 allow 权限即可。
+    - 其中 file map中对于对boes的open权限是为了能够打开/home/boes目录，对test的lookup权限是为了能够找到test目录；而dir map中的权限均是对于子目录和子文件的限制。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/soa_a.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p2.png)
+    - 由上述匹配机制可知，当访问/home/boes/test下的子文件和子目录时，最终会命中到dir map中的/home/boes/test ACL rule，实现需求。
+    - 效果图如下，符合预期，实现需求
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r2.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r22.png)
+
+
+
+- （3）例如 /home/boes/test0/A及其下子目录/文件不可见；/home/boes/test0/B 可见，B下的子目录子文件不可见；/home/boes/test0/a.txt不可见
+    - 对此，我们采用黑名单策略. model文件同（1）
+    - file map中填写/home/boes/test0/A lookup 和 /home/boes/test0/a.txt lookup的deny权限，同时，dir map中填写/home/boes/test0/B的lookup的deny权限。
+    - 注意这里在dir map而非file map中定义B的lookup deny，是因为需求中要求了B目录可见。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p3.png)
+    - 由上述匹配机制知，当尝试访问A目录和a.txt时，会由于对其本身的lookup deny而失败；当访问B目录时，由于file map中不存在该限制，会成功看见B目录信息；但是当访问子文件时会命中到dir map中的ACL rule，拦截。
+    - 效果图如下，符合预期，实现需求。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r3.png)
+    - 特别的，由于vfs以及boesfs沙盒层的特性，每一次操作都会经历eBPF prog的检验。所以在使用lookup的白名单策略时，对用户有较高的要求，因为linux每次访问某个文件，首先要做的就是lookup到该文件。故要在白名单下限制文件访问，用户填写的规则需要保证其父目录可以被正确的open和lookup。其填写方式应当如上述的第一个例子
+
+
+- （4）例如要实现被 挂载目录(/home/boes)下所有目录和文件均只有可见权限，但是不可读也不可写也不可删除等；且特别的，其下的某一目录/home/boes/test不可见；特别的，/home/boes/test1下的文件以及子目录，均可读可写。
+    - 对此，我们采用白名单策略。model文件同（2）
+    - file_map中填写/home/boes的open权限，/home/boes/test的default权限。在dir_map中填写/home/boes的open和lookup权限，/home/boes/test1的read、write、open、lookup权限。
+    - 其中，file_map中，对boes的open权限是为了打开boes，对/home/boes/test的default，是为了禁止lookup权限；dir_map中，对test1的read，write，open，和lookup权限，是为了对test1下的子目录以的子文件及子文件进行读写.
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p4.png)
+    - 由上述匹配机制知，当想要查看boes下的目录和文件时，会最终命中到boes的ACL，Rule。特别的对于test的子文件/目录，会命中test的ACL Rule。同理，对于test1的子文件/目录，会命中到test1的ACL Rule。
+    - 效果图如下，符合预期，实现需求。
+    - 可以查看到boes下的除test之外的文件，但不可读写
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_1.png)
+    - 可以对test1下的，进行读写，但不可进行其他操作，如删除等
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_2.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_3.png)
+
+
+- （5）例如要实现，禁止/bin/bash对test文件夹，以及lookup.txt的任何访问，则有如下。
+    - 采用黑名单策略，且无需填写行为字段，也即无需填写read/write/unlink……
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/so_d.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p5.png)
+    - 最终效果如图，符合预期
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r5.png)
+
+- （6）想要实现，只允许 /bin/bash 对于任何文件进行lookup，read，open操作，其余操作全部禁止。则有如下
+    - 采用白名单策略，无需填写object字段，也即无需填写path
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/sa_a.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p6.png)
+    - 结果如下图，符合预期，实现需求。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r6.png)
+
+
+- （7）想要实现，任何程序，对于test/a.txt的权限都仅限于read，则有如下
+    - 采用黑名单策略，无需填写subject字段，也即无需填写要沙盒的程序名。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/moa.png)
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p7.png)
+    - 效果如图，符合预期
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r7.png)
+    
+    
+- （8）相应的，对于上述的操作，Boesfs-in-Kernel会记录下所有被拦截的操作，写入日志中。如下。每次运行被沙盒程序，就会有一个对应的日志文件来记录。
+    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/lg.png)
