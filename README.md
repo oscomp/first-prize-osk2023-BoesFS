@@ -176,6 +176,10 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
     - 查看审计日志功能
 - 假设你是系统管理员root：不想再使用boesfs服务，卸载内核模块，还原最原始的native环境
 
+![演示gif](./images/演示.gif)
+
+[演示视频链接](https://pan.baidu.com/s/1FXMIoRfOeiXZFixS8hBpUQ?pwd=90qh)
+
 ### 七、项目文档 / BoesFS Pages
 
 #### 初赛文档PDF
