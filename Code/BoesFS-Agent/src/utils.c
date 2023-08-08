@@ -24,6 +24,7 @@
 
 #include <utils.h>
 #include <ebpf.h>
+#include <acl_public.h>
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
@@ -32,6 +33,34 @@ static const char *setgroups_strings[] =
 	[SETGROUPS_DENY] = "deny",
 	[SETGROUPS_ALLOW] = "allow"
 };
+
+uint32_t hash_uint32(uint32_t integer)
+{
+	return HASH(integer);
+}
+
+uint32_t hash_str(char * str)
+{
+	uint32_t hash = 1;
+	int len = strlen(str);
+	int i = 0;
+	for(i = 0; i < len; i++){
+		hash = hash * (uint32_t)str[i];
+	}
+	return hash_uint32(hash);
+}
+
+uint32_t s2d(char *str)
+{
+    uint32_t result = 0;
+    while(*str)
+    {
+        result = result * 10 + *str - '0';
+        str++;
+    }
+    return result;
+}
+
 /***
  * 函数作用：匹配操作类型
  * str：要检查的字符串指针
@@ -53,6 +82,32 @@ int check_op(char *str)
 		return BOESFS_MKDIR;
 	else if(!strcmp(str, "rmdir"))
 		return BOESFS_RMDIR;
+	else if(!strcmp(str, "mknod"))
+		return BOESFS_MKNOD;
+	else if(!strcmp(str, "create"))
+		return BOESFS_CREATE;
+	else if(!strcmp(str, "link"))
+		return BOESFS_LINK;
+	else if(!strcmp(str, "symlink"))
+		return BOESFS_SYMLINK;
+	else if(!strcmp(str, "rename"))
+		return BOESFS_RENAME;
+	else if(!strcmp(str, "setattr"))
+		return BOESFS_SETATTR;
+	else if(!strcmp(str, "getattr"))
+		return BOESFS_GETATTR;
+	else if(!strcmp(str, "llseek"))
+		return BOESFS_LLSEEK;
+	else if(!strcmp(str, "iterate"))
+		return BOESFS_ITERATE;
+	else if(!strcmp(str, "mmap"))
+		return BOESFS_MMAP;
+	else if(!strcmp(str, "lookup2"))
+		return BOESFS_LOOKUP2;
+	else if(!strcmp(str, "statfs"))
+		return BOESFS_STATFS;
+	else if(!strcmp(str, "fsync"))
+		return BOESFS_FSYNC;
 	else if(!strcmp(str, "default"))
 		return BOESFS_DEFAULT;
 	else 
@@ -252,7 +307,7 @@ int get_num(const char* str)
 			continue;
 		if(buf[4] != '\n' && buf[4] != '\0')
 			continue;
-		for(i = 1; i < 4; i++)
+		for(i = 1; i <= 4; i++)
 		{
 			if(buf[i] == '\n')
 			{
@@ -301,7 +356,7 @@ int get_choice(void)
 	printf("Your choice:");
 	fflush(stdout);
 	read(STDIN_FILENO, buf, sizeof(buf));
-	if(buf[1] != '\n' || buf[0] > '8' || buf[0] <= '0')
+	if(buf[1] != '\n' || buf[0] > '9' || buf[0] <= '0')
 		return -1;
 	else
 		return atoi(buf);
@@ -317,7 +372,8 @@ void menu(void)
 	info("5. set if use log\n");
 	info("6. run a untrusted ELF file backstage\n");
 	info("7. dump result\n");
-	info("8. exit\n");
+	info("8. reload ACL/RBAC model and rules\n");
+	info("9. exit\n");
 }
 
 int setgroups_control(pid_t pid, int action)
@@ -377,25 +433,23 @@ int update_map(char *mapping, char *map_file)
 	return 0;
 }
 
-int update_uid_map(pid_t pid, const char *inside_id, int outside_id)
+int update_uid_map(pid_t pid, int inside_id, int outside_id)
 {
     char map_path[PATH_MAX];
     char uid_map[512];
-	size_t len = strlen(inside_id);
     sprintf(map_path, "/proc/%ld/uid_map", (long) pid);
-    sprintf(uid_map, "%s %ld %ju", inside_id, (long) outside_id, len);
+    sprintf(uid_map, "%ld %ld 1", (long) inside_id, (long) outside_id);
     if (update_map(uid_map, map_path))
 		return -1;
 	return 0;
 }
 
-int update_gid_map(pid_t pid, const char *inside_id, int outside_id)
+int update_gid_map(pid_t pid, int inside_id, int outside_id)
 {
     char map_path[PATH_MAX];
     char gid_map[512];
-	size_t len = strlen(inside_id);
     sprintf(map_path, "/proc/%ld/gid_map", (long) pid);
-    sprintf(gid_map, "%s %ld %ju", inside_id, (long) outside_id, len);
+    sprintf(gid_map, "%ld %ld 1", (long) inside_id, (long) outside_id);
     if (update_map(gid_map, map_path))
 		return -1;
 	return 0;
@@ -409,9 +463,6 @@ void usage(char *pname)
 #define fpe(str) fprintf(stderr, "    %s", str);
     fpe("-d          File system dir to sandbox\n");
     fpe("-u          User-defined mode BPF sandboxing program file path\n");
-    // fpe("-m          ACL mode model file path\n");
-	// fpe("-r          ACL mode rule file path\n");
-	fpe("-a          Use ACL mode\n");
     fpe("-v          Display verbose messages\n");
     fpe("-k          The number of 'denied' events before kill the process\n");
     fpe("-l          Use log to record the operation on file of the elf\n");

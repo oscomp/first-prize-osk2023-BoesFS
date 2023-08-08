@@ -28,7 +28,8 @@ typedef enum model_map_idx{
     POL_DEF_IDX,
     POL_EFF_IDX,
     MATCHER_IDX,
-    EXTRA_IDX,
+    DIR_ENTRY_IDX,          //  number of dir rules filled in dir map
+    SUB_ACT_RULE_IDX,       //  only for matcher_sub_act. value : args[0] is allow bitmap ; args[1] is deny bitmap
     MAX_MODEL_IDX,
 }model_map_idx_t;
 
@@ -38,6 +39,9 @@ typedef enum matcher{
     SUB_OBJ,            //  r.sub == p.sub && r.obj == p.obj
     SUB_ACT,            //  r.sub == p.sub && r.act == p.act
     OBJ_ACT,            //  r.obj == p.obj && r.act == p.act
+    SUB_OBJ_ACT_ARGS,   //  r.sub == p.sub && r.obj == p.obj && r.act == p.act && r.args == p.args
+    // SUB_ACT_ARGS, 暂时不支持, 有ARGS一定要有OBJ和ACT
+    OBJ_ACT_ARGS        //  r.obj == p.obj && r.act == p.act && r.args == p.args
 }matcher_t;
 
 //  policy_effect类型
@@ -48,8 +52,9 @@ typedef enum policy_effect{
 
 /***************** Policy **************/
 typedef struct policy{
-    __u32 allow;            //  allow bitmap
-    __u32 deny;             //  deny bitmap
+    int valid;                 //  1 : 该节点存储的规则有效 ; 0 : 该节点存储的规则无效.  agent需要将这里置为1
+    uint32_t allow;            //  allow bitmap
+    uint32_t deny;             //  deny bitmap
 }policy_t;
 
 //  acl_user.c use SETVALID to set bitmap 
@@ -58,5 +63,41 @@ typedef struct policy{
 //  acl_kern.c use ISVALID to check bitmap
 #define ISVALID(n,x)	(((n) >> (x)) & 0x1)
 
+
+#define GETLOW3(x)      ((x) & 0x00000007)
+#define GETHIGH29(x)    ((x) & 0xFFFFFFF8)
+
+
+/**
+ * @brief copy from acl_public.h
+ */ 
+
+/**
+ * @brief BoesFS 哈希
+ * 
+ */
+
+#define GETHIGH16(x) (((x) >> 16) & 0x0000FFFF)
+#define GETLOW16(x) ((x) & 0x0000FFFF)
+#define GETMULTIBASE(x) ((x+1) & 0x0000000F)
+#define REVERSE16(x) ((GETLOW16(x) << 16) & 0xFFFF0000 | GETHIGH16(x))
+#define HASHBASE1 428625750 // hash用于相加的基数
+#define HASHBASE2 2004318071 // hash用于异或的基数
+#define HASHBASE3 1431655765 // hash用于取模的基数
+#define HASH(x) (REVERSE16(((REVERSE16(REVERSE16(REVERSE16(x)+(GETMULTIBASE(x)*HASHBASE1))) ^ HASHBASE2) % HASHBASE3)))
+
+//  hash运算的类型
+typedef enum hash_mode{
+    OBJ_HASH, // 对客体名做hash
+    OP_HASH, // 对操作做hash
+    ARG1_HASH, // 对除客体名的第一个参数做hash
+	ARG2_HASH, 
+	ARG3_HASH, 
+}hash_mode_t;
+
+// 参数匹配判断
+#define ARG1_VALID(x) ((x) & 0x00000001)
+#define ARG2_VALID(x) ((x) & 0x00000002)
+#define ARG3_VALID(x) ((x) & 0x00000004)
 
 #endif

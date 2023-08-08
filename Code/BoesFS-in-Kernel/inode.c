@@ -19,6 +19,55 @@ static int boesfs_create(struct inode *dir, struct dentry *dentry,
 	struct dentry *lower_parent_dentry = NULL;
 	struct path lower_path;
 
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	char * file_path = get_absolute_path_from_dentry_struct(dentry, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from dentry in vfs mknod error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_CREATE;
+	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// unlink args
+	args.args.create_args.mode = (int)mode;
+	memcpy(args.args.create_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dir->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dir->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dir->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dir->i_sb)->deny > BOESFS_SB(dir->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
+
 	boesfs_get_lower_path(dentry, &lower_path);
 	lower_dentry = lower_path.dentry;
 	lower_parent_dentry = lock_parent(lower_dentry);
@@ -48,6 +97,67 @@ static int boesfs_link(struct dentry *old_dentry, struct inode *dir,
 	u64 file_size_save;
 	int err;
 	struct path lower_old_path, lower_new_path;
+
+	/* VFS functions args hook START */
+	void *path_buf1 = vmalloc(PATH_MAX);
+	void *path_buf2 = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf1)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	if (IS_ERR(path_buf2)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	
+	char * file_path1 = get_absolute_path_from_dentry_struct(old_dentry, path_buf1);
+	char * file_path2 = get_absolute_path_from_dentry_struct(new_dentry, path_buf2);
+
+	if(file_path1 == NULL){
+		printk("ERROR: get path from dentry in vfs link error!");
+		return err;
+	}
+	if(file_path2 == NULL){
+		printk("ERROR: get path from dentry in vfs link error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_LINK;
+	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// link args
+	memcpy(args.args.link_args.path, file_path1, strlen(file_path1) + 1);
+	memcpy(args.args.link_args.linkpath, file_path2, strlen(file_path2) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dir->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dir->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dir->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dir->i_sb)->deny > BOESFS_SB(dir->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf1);
+	vfree((void *)path_buf2);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
 
 	file_size_save = i_size_read(d_inode(old_dentry));
 	boesfs_get_lower_path(old_dentry, &lower_old_path);
@@ -84,8 +194,6 @@ static int boesfs_unlink(struct inode *dir, struct dentry *dentry)
 	struct dentry *lower_dir_dentry;
 	struct path lower_path;
 
-	boesfs_get_lower_path(dentry, &lower_path);
-	lower_dentry = lower_path.dentry;
 
 	/* VFS functions args hook START */
 	void *path_buf = vmalloc(PATH_MAX);
@@ -105,6 +213,9 @@ static int boesfs_unlink(struct inode *dir, struct dentry *dentry)
 	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
 	// unlink args
 	memcpy(args.args.unlink_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+	
 	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
 	
 	// 记录拒绝次数
@@ -112,9 +223,9 @@ static int boesfs_unlink(struct inode *dir, struct dentry *dentry)
 		BOESFS_SB(dir->i_sb)->deny += 1;
 
 	// log
-	if(err < 0 && BOESFS_SB(dir->i_sb)->log==1){
+	if(BOESFS_SB(dir->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath));
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -125,10 +236,16 @@ static int boesfs_unlink(struct inode *dir, struct dentry *dentry)
 	}
 
 	if (err < 0)
-		return err;
+		printk("error\n");
 
 	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
 	/* VFS functions args hook END */
+
+	boesfs_get_lower_path(dentry, &lower_path);
+	lower_dentry = lower_path.dentry;
 
 	dget(lower_dentry);
 	lower_dir_dentry = lock_parent(lower_dentry);
@@ -166,6 +283,57 @@ static int boesfs_symlink(struct inode *dir, struct dentry *dentry,
 	struct dentry *lower_dentry;
 	struct dentry *lower_parent_dentry = NULL;
 	struct path lower_path;
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	
+	char * file_path1 = symname;
+	char * file_path2 = get_absolute_path_from_dentry_struct(dentry, path_buf);
+
+	if(file_path1 == NULL){
+		printk("ERROR: get path from dentry in vfs link error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_SYMLINK;
+	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// link args
+	memcpy(args.args.symlink_args.path, file_path1, strlen(file_path1) + 1);
+	memcpy(args.args.symlink_args.linkpath, file_path2, strlen(file_path2) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dir->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dir->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dir->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dir->i_sb)->deny > BOESFS_SB(dir->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
 
 	boesfs_get_lower_path(dentry, &lower_path);
 	lower_dentry = lower_path.dentry;
@@ -212,6 +380,9 @@ static int boesfs_mkdir(struct inode *dir, struct dentry *dentry, umode_t mode)
 	// unlink args
 	args.args.mkdir_args.mode = (int)mode;
 	memcpy(args.args.mkdir_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+
 	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
 	
 	// 记录拒绝次数
@@ -219,9 +390,9 @@ static int boesfs_mkdir(struct inode *dir, struct dentry *dentry, umode_t mode)
 		BOESFS_SB(dir->i_sb)->deny += 1;
 	
 	// log
-	if(err < 0 && BOESFS_SB(dir->i_sb)->log==1){
+	if(BOESFS_SB(dir->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath));
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -231,10 +402,11 @@ static int boesfs_mkdir(struct inode *dir, struct dentry *dentry, umode_t mode)
 			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
 	}
 
+	vfree((void *)path_buf);
+
 	if (err < 0)
 		return err;
 	
-	vfree((void *)path_buf);
 	/* VFS functions args hook END */
 	
 
@@ -288,16 +460,20 @@ static int boesfs_rmdir(struct inode *dir, struct dentry *dentry)
 	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
 	// unlink args
 	memcpy(args.args.rmdir_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+	
 	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
+
 	
 	// 记录拒绝次数
 	if(err < 0)
 		BOESFS_SB(dir->i_sb)->deny += 1;
 	
 	// log
-	if(err < 0 && BOESFS_SB(dir->i_sb)->log==1){
+	if(BOESFS_SB(dir->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath));
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -307,10 +483,11 @@ static int boesfs_rmdir(struct inode *dir, struct dentry *dentry)
 			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
 	}
 
+	vfree((void *)path_buf);
+
 	if (err < 0)
 		return err;
 
-	vfree((void *)path_buf);
 	/* VFS functions args hook END */
 
 	boesfs_get_lower_path(dentry, &lower_path);
@@ -341,6 +518,56 @@ static int boesfs_mknod(struct inode *dir, struct dentry *dentry, umode_t mode,
 	struct dentry *lower_dentry;
 	struct dentry *lower_parent_dentry = NULL;
 	struct path lower_path;
+
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	char * file_path = get_absolute_path_from_dentry_struct(dentry, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from dentry in vfs mknod error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_MKNOD;
+	memcpy(args.elfpath, BOESFS_SB(dir->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// unlink args
+	args.args.mknod_args.mode = (int)mode;
+	args.args.mknod_args.dev = (int)dev;
+	memcpy(args.args.mknod_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dir->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dir->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dir->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dir->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dir->i_sb)->deny > BOESFS_SB(dir->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dir->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
 
 	boesfs_get_lower_path(dentry, &lower_path);
 	lower_dentry = lower_path.dentry;
@@ -380,6 +607,67 @@ static int boesfs_rename(struct inode *old_dir, struct dentry *old_dentry,
 
 	if (flags)
 		return -EINVAL;
+
+	/* VFS functions args hook START */
+	void *path_buf1 = vmalloc(PATH_MAX);
+	void *path_buf2 = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf1)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	if (IS_ERR(path_buf2)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	
+	char * file_path1 = get_absolute_path_from_dentry_struct(old_dentry, path_buf1);
+	char * file_path2 = get_absolute_path_from_dentry_struct(new_dentry, path_buf2);
+
+	if(file_path1 == NULL){
+		printk("ERROR: get path from dentry in vfs rename error!");
+		return err;
+	}
+	if(file_path2 == NULL){
+		printk("ERROR: get path from dentry in vfs rename error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_RENAME;
+	memcpy(args.elfpath, BOESFS_SB(old_dir->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// link args
+	memcpy(args.args.rename_args.path, file_path1, strlen(file_path1) + 1);
+	memcpy(args.args.rename_args.newpath, file_path2, strlen(file_path2) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(old_dir->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(old_dir->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(old_dir->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(old_dir->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(old_dir->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(old_dir->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(old_dir->i_sb)->deny > BOESFS_SB(old_dir->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(old_dir->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf1);
+	vfree((void *)path_buf2);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
 
 	boesfs_get_lower_path(old_dentry, &lower_old_path);
 	boesfs_get_lower_path(new_dentry, &lower_new_path);
@@ -487,6 +775,56 @@ static int boesfs_setattr(struct dentry *dentry, struct iattr *ia)
 	struct path lower_path;
 	struct iattr lower_ia;
 
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	char * file_path = get_absolute_path_from_dentry_struct(dentry, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from dentry in vfs setattr error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_SETATTR;
+	memcpy(args.elfpath, BOESFS_SB(dentry->d_sb)->elfpath, SINGLE_PATH_MAX);
+	// setattr args
+	args.args.setattr_args.mode = (int)(ia->ia_mode);
+	args.args.setattr_args.uid = (int)(ia->ia_uid.val);
+	args.args.setattr_args.gid = (int)(ia->ia_gid.val);
+	memcpy(args.args.setattr_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dentry->d_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dentry->d_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dentry->d_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dentry->d_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dentry->d_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dentry->d_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dentry->d_sb)->deny > BOESFS_SB(dentry->d_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dentry->d_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
+
 	inode = d_inode(dentry);
 
 	/*
@@ -560,9 +898,56 @@ static int boesfs_getattr(const struct path *path, struct kstat *stat,
                           u32 request_mask, unsigned int flags)
 {
 	int err;
-        struct dentry *dentry = path->dentry;
+    struct dentry *dentry = path->dentry;
 	struct kstat lower_stat;
 	struct path lower_path;
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+	char * file_path = get_absolute_path_from_dentry_struct(dentry, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from dentry in vfs getattr error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_GETATTR;
+	memcpy(args.elfpath, BOESFS_SB(dentry->d_sb)->elfpath, SINGLE_PATH_MAX);
+	// getattr args
+	memcpy(args.args.getattr_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(dentry->d_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(dentry->d_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(dentry->d_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(dentry->d_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(dentry->d_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(dentry->d_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(dentry->d_sb)->deny > BOESFS_SB(dentry->d_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(dentry->d_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+	
+	/* VFS functions args hook END */
 
 	boesfs_get_lower_path(dentry, &lower_path);
 	err = vfs_getattr(&lower_path, &lower_stat, request_mask, flags);

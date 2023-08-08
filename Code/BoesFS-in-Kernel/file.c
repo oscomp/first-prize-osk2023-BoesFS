@@ -41,8 +41,10 @@ static ssize_t boesfs_read(struct file *file, char __user *buf,
 	// read args
 	args.args.read_args.len = (int)count;
 	args.args.read_args.offset = (int)*ppos;
-
 	memcpy(args.args.read_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+	
 	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
 	
 	// 记录拒绝次数
@@ -50,9 +52,9 @@ static ssize_t boesfs_read(struct file *file, char __user *buf,
 		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
 	
 	// log
-	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->log==1){
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char*)(BOESFS_SB(file->f_inode->i_sb)->logpath));
+		boesfs_log(&args, (char*)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -62,10 +64,11 @@ static ssize_t boesfs_read(struct file *file, char __user *buf,
 			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
 	}
 
+	vfree((void *)path_buf);
+
 	if (err < 0)
 		return err;
 
-	vfree((void *)path_buf);
 	/* VFS functions args hook END */
 
 	err = vfs_read(lower_file, buf, count, ppos);
@@ -108,6 +111,9 @@ static ssize_t boesfs_write(struct file *file, const char __user *buf,
 	args.args.write_args.len = (int)count;
 	args.args.write_args.offset = (int)*ppos;
 	memcpy(args.args.write_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+
 	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
 	
 	// 记录拒绝次数
@@ -115,9 +121,9 @@ static ssize_t boesfs_write(struct file *file, const char __user *buf,
 		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
 	
 	// log
-	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->log==1){
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char *)(BOESFS_SB(file->f_inode->i_sb)->logpath));
+		boesfs_log(&args, (char *)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -127,10 +133,10 @@ static ssize_t boesfs_write(struct file *file, const char __user *buf,
 			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
 	}
 
+	vfree((void *)path_buf);
+
 	if (err < 0)
 		return err;
-
-	vfree((void *)path_buf);
 	/* VFS functions args hook END */
 
 	err = vfs_write(lower_file, buf, count, ppos);
@@ -152,6 +158,57 @@ static int boesfs_readdir(struct file *file, struct dir_context *ctx)
 	struct dentry *dentry = file->f_path.dentry;
 
 	lower_file = boesfs_lower_file(file);
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+
+	char * file_path = get_absolute_path_from_file_struct(file, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from file in vfs write error!");
+		return err;
+	}
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_ITERATE;
+	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// iterate args
+	memcpy(args.args.iterate_args.path, file_path, strlen(file_path) + 1);
+
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+
+	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char *)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(file->f_inode->i_sb)->deny > BOESFS_SB(file->f_inode->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+
+	/* VFS functions args hook END */
+
+
 	err = iterate_dir(lower_file, ctx);
 	file->f_pos = lower_file->f_pos;
 	if (err >= 0)		/* copy the atime */
@@ -208,6 +265,57 @@ static int boesfs_mmap(struct file *file, struct vm_area_struct *vma)
 	bool willwrite;
 	struct file *lower_file;
 	const struct vm_operations_struct *saved_vm_ops = NULL;
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+
+	char * file_path = get_absolute_path_from_file_struct(file, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from file in vfs read error!");
+		return err;
+	}
+	
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_MMAP;
+	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// mmap args
+	args.args.mmap_args.startaddr = vma->vm_start;
+	args.args.mmap_args.endaddr = vma->vm_end;;
+	memcpy(args.args.mmap_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+	
+	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char*)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(file->f_inode->i_sb)->deny > BOESFS_SB(file->f_inode->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+
+	/* VFS functions args hook END */
 
 	/* this might be deferred to mmap's writepage */
 	willwrite = ((vma->vm_flags | VM_SHARED | VM_WRITE) == vma->vm_flags);
@@ -284,15 +392,18 @@ static int boesfs_open(struct inode *inode, struct file *file)
 	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
 	// open args
 	memcpy(args.args.open_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+
 	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
 	
 	// 记录拒绝次数
 	if(err < 0)
 		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
 	// log
-	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->log==1){
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
 		// 输出审计日志
-		boesfs_log(&args, (char *)(BOESFS_SB(file->f_inode->i_sb)->logpath));
+		boesfs_log(&args, (char *)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
 	}
 
 	// kill
@@ -302,10 +413,10 @@ static int boesfs_open(struct inode *inode, struct file *file)
 			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
 	}
 
+	vfree((void *)path_buf);
+
 	if (err < 0)
 		return err;
-
-	vfree((void *)path_buf);
 	/* VFS functions args hook END */
 
 
@@ -383,6 +494,58 @@ static int boesfs_fsync(struct file *file, loff_t start, loff_t end,
 	struct path lower_path;
 	struct dentry *dentry = file->f_path.dentry;
 
+	printk("test : %d\n", datasync);
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+
+	char * file_path = get_absolute_path_from_file_struct(file, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from file in vfs read error!");
+		return err;
+	}
+	
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_FSYNC;
+	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// fsync args
+	args.args.fsync_args.len = datasync;
+	memcpy(args.args.fsync_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+	
+	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char*)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(file->f_inode->i_sb)->deny > BOESFS_SB(file->f_inode->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+
+	/* VFS functions args hook END */
+
 	err = __generic_file_fsync(file, start, end, datasync);
 	if (err)
 		goto out;
@@ -416,6 +579,58 @@ static loff_t boesfs_file_llseek(struct file *file, loff_t offset, int whence)
 {
 	int err;
 	struct file *lower_file;
+
+	/* VFS functions args hook START */
+	void *path_buf = vmalloc(PATH_MAX);
+	if (IS_ERR(path_buf)) {
+		printk("Error: Failed to alloc memory for file path\n");
+		return err;
+	}
+
+	char * file_path = get_absolute_path_from_file_struct(file, path_buf);
+	if(file_path == NULL){
+		printk("ERROR: get path from file in vfs read error!");
+		return err;
+	}
+	
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_LLSEEK;
+	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// llseek args
+	args.args.llseek_args.offset = (int)offset;
+	args.args.llseek_args.whence = (int)whence;
+	memcpy(args.args.llseek_args.path, file_path, strlen(file_path) + 1);
+	//  dir tree root
+	args.dir_tree_root = BOESFS_SB(file->f_inode->i_sb)->dir_tree_root;
+	
+	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
+
+	
+	// 记录拒绝次数
+	if(err < 0)
+		BOESFS_SB(file->f_inode->i_sb)->deny += 1;
+	
+	// log
+	if(BOESFS_SB(file->f_inode->i_sb)->log==1){
+		// 输出审计日志
+		boesfs_log(&args, (char*)(BOESFS_SB(file->f_inode->i_sb)->logpath), err);
+	}
+
+	// kill
+	if(err < 0 && BOESFS_SB(file->f_inode->i_sb)->kill!=0){
+		// 比较kill 和 deny并杀死进程
+		if(BOESFS_SB(file->f_inode->i_sb)->deny > BOESFS_SB(file->f_inode->i_sb)->kill)
+			boesfs_kill((pid_t)BOESFS_SB(file->f_inode->i_sb)->pid);
+	}
+
+	vfree((void *)path_buf);
+
+	if (err < 0)
+		return err;
+
+	/* VFS functions args hook END */
 
 	err = generic_file_llseek(file, offset, whence);
 	if (err < 0)
@@ -488,7 +703,7 @@ out:
 }
 
 const struct file_operations boesfs_main_fops = {
-	.llseek		= generic_file_llseek,
+	.llseek		= boesfs_file_llseek,
 	.read		= boesfs_read,
 	.write		= boesfs_write,
 	.unlocked_ioctl	= boesfs_unlocked_ioctl,

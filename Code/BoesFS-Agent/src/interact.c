@@ -33,21 +33,120 @@ static struct interact_status {
     char result_file[PATH_MAX_SUPP];
     int has_log;
     char log_file[PATH_MAX_SUPP];
-} status = {1, "prog/user_prog.o", "/", 1, 0, "result/sample.txt", 0, "log/sample.txt"};
+} status = {1, "./acl/prog/acl_prog.o", "/", 1, 0, "./sample.txt", 0, "./sample.txt"};
 
+static pid_list *head;
 
-static char pwd[PATH_MAX_SUPP];
+static char work_dir[PATH_MAX_SUPP] = {0};
+static char acl_model[PATH_MAX_SUPP] = {0};
+static char acl_policy[PATH_MAX_SUPP] = {0};
 
 struct clone_args {
     char **argv;
     ebpf_ctxtext_t *ctx;
     int  *wait_pipe_fd;
     int  *pipe_fd;
+    int  reload_fd;
+    char filename[256];
 };
+
+static void reload_acl(pid_t pid, char *mount_dir, char *mount_str, char* filename, int index)
+{
+	ebpf_ctxtext_t *ctx = NULL;
+    char buf[256] = "";
+    // 使用sigstop停止执行二进制文件的进程
+    kill(pid, SIGSTOP);
+
+    // 用户态没有清空bpf map的方法，因此只能重新加载一次prog
+    umount(mount_dir);
+    ctx = ebpf_init(status.prog, index);
+
+    if (!ctx)
+    {
+        info("Failed to load bpf prog!\n");
+        kill(pid, SIGHUP);
+        exit(EXIT_FAILURE);
+    }
+    int err = read_acl_rbac(ctx, acl_model, acl_policy, buf, filename);
+    if(err)
+    {
+        info(buf);
+        ebpf_fini(ctx);
+        kill(pid, SIGHUP);
+        exit(EXIT_FAILURE);
+    }
+    int i, len = strlen(mount_str);
+    for(i = 0; i < len; i++)
+        if(mount_str[i] == 'k')
+            break;
+    snprintf(buf, 256, "fd=%d,pid=%d,%s", ctx->ctrl_fd, pid, mount_str + i);
+    if (mount(status.mount_dir, status.mount_dir, "boesfs", MS_NOSUID|MS_NODEV, buf))
+    {
+        info("mount() boesfs failed\n");
+        ebpf_fini(ctx);
+        kill(pid, SIGHUP);
+        exit(EXIT_FAILURE);
+    }
+    ebpf_fini(ctx);
+
+    // 使用SIGCONT恢复进程
+    kill(pid, SIGCONT);
+}
+
+static void reload_list(void)
+{
+    if(!status.is_ACL)
+    {
+        info("not in ACL mode\n");
+        return;
+    }
+    pid_list *prev_tmp, *tmp;
+    tmp = head;
+    while (tmp->next)
+    {
+        prev_tmp = tmp;
+        tmp = tmp->next;
+        if(kill(tmp->exec_pid, 0) < 0)
+        {
+            close(tmp->fd);
+            prev_tmp->next = tmp->next;
+            free(tmp);
+        }
+        else
+        {
+            write(tmp->fd, "r", 1);
+        }
+    }
+    
+    /***
+     * 1.循环遍历链表
+     * 2.判断pid对应的进程是否存在，若不存在，从链表删除该结点
+     * 3.若存在，通知进程重新载入规则
+     * 4.继续循环
+     * */
+}
+
+static void release_list(void)
+{
+    pid_list *prev_tmp, *tmp;
+    tmp = head;
+    while (tmp->next)
+    {
+        prev_tmp = tmp;
+        tmp = tmp->next;
+        if(kill(tmp->exec_pid, 0) >= 0)
+            kill(tmp->exec_pid, SIGHUP);
+        close(tmp->fd);
+        prev_tmp->next = tmp->next;
+        free(tmp);
+    }
+    free(head);
+}
 
 static int make_prog_u(void)
 {
     int status;
+    char buf[256] = {0};
     //创建子进程让子进程去make，防止主进程被接管
     pid_t child_pid = fork();
     if(child_pid < 0)
@@ -59,7 +158,8 @@ static int make_prog_u(void)
     else if(child_pid == 0)
     {
         // 更改目录到prog下
-        chdir("prog/");
+        snprintf(buf, PATH_MAX_SUPP, "%s/prog/", work_dir);
+        chdir(buf);
         char *command = "make";
         char *argument_list[] = {"make", NULL};
         // 子进程执行命令编译prog程序
@@ -90,13 +190,13 @@ static int make_prog_u(void)
     }
 }
 
-
 static int childFunc(void *arg)
 {
     struct clone_args *args = (struct clone_args *) arg;
     char ch;
     int mounted = 0;
     char buf[256] = "";
+    char mount_str[256] = "";
     pid_t elf_pid;
     int elf_pipe[2];
     
@@ -150,7 +250,7 @@ static int childFunc(void *arg)
             exit(EXIT_FAILURE);
         }
         close(elf_pipe[0]);
-        
+        ebpf_fini(args->ctx);
         if (status.verbose)
             write(args->pipe_fd[1], "ready to reset capability\n", PATH_MAX_SUPP);
         //将子进程的capability置为全0，即限制子进程的能力
@@ -203,12 +303,12 @@ static int childFunc(void *arg)
                 close(elf_pipe[1]);
                 goto end;
             }
-            snprintf(buf, 1024, "fd=%d,pid=%d,kill=%d,log=%d,logpath=%s,elfpath=%s",
+            snprintf(mount_str, sizeof(buf), "fd=%d,pid=%d,kill=%d,log=%d,logpath=%s,elfpath=%s",
                 args->ctx->ctrl_fd, elf_pid, status.kill, status.has_log, tmp, args->argv[0]);
         }
 
         //将boesfs挂载到此处，也就是说从这里开始对文件操作进行检查
-        if (mount(status.mount_dir, status.mount_dir, "boesfs", MS_NOSUID|MS_NODEV, buf))
+        if (mount(status.mount_dir, status.mount_dir, "boesfs", MS_NOSUID|MS_NODEV, mount_str))
         {
             write(args->pipe_fd[1], "mount() boesfs failed\n", PATH_MAX_SUPP);
             close(args->pipe_fd[1]);
@@ -218,10 +318,13 @@ static int childFunc(void *arg)
         }
 
         mounted = 1;
+        snprintf(buf, 25, "mypid%d\n", elf_pid);
+        write(args->pipe_fd[1], buf, 25);
+        ebpf_fini(args->ctx);
 
         if (status.verbose)
         {
-            snprintf(buf, 1024, "succeed mounting Boesfs on %s!\n", status.mount_dir);
+            snprintf(buf, 256, "succeed mounting Boesfs on %s!\n", status.mount_dir);
             write(args->pipe_fd[1], buf, PATH_MAX_SUPP);
         }
 
@@ -229,8 +332,13 @@ static int childFunc(void *arg)
 	    close(args->pipe_fd[1]);
 
         // 等待运行elf的进程结束
-        if (waitpid(elf_pid, NULL, 0) == -1)
-            goto end;
+        snprintf(buf, 256, "%s", status.mount_dir);
+        int index = 1;
+        while (read(args->reload_fd, &ch, 1) != 0)
+        {
+            reload_acl(elf_pid, buf, mount_str, args->filename, index);
+            index++;
+        }
     }
     // 卸载boesfs文件系统并退出子进程
 end:
@@ -239,7 +347,7 @@ end:
     exit(EXIT_FAILURE);
 }
 
-static int run_elf_boesfs(char *command, int pipe_fd)
+static int run_elf_boesfs(char *command, int pipe_fd, int reload_fd)
 {
 	ebpf_ctxtext_t *ctx = NULL;
     char command_buf[256] = "";
@@ -263,56 +371,64 @@ static int run_elf_boesfs(char *command, int pipe_fd)
     if(create_file(status.result_file))
     {
         snprintf(buf, PATH_MAX_SUPP, "failed to create result file: %s!\n", status.result_file);
-        write(pipe_fd, buf, PATH_MAX_SUPP);
+        info(buf);
         close(pipe_fd);
+        close(reload_fd);
         goto error;
     }
 
     // 该pipe用于子进程传递信息给父进程
     if (pipe(new_pipe) == -1)
     {
-        write(pipe_fd, "create pipe failed\n", PATH_MAX_SUPP);
+        info("create pipe failed\n");
         close(pipe_fd);
+        close(reload_fd);
         exit(EXIT_FAILURE);
     }
 
     // 该pipe用于子父进程同步
     if (pipe(wait_pipe) == -1)
     {
-        write(pipe_fd, "create pipe failed\n", PATH_MAX_SUPP);
+        info("create pipe failed\n");
         close(pipe_fd);
+        close(reload_fd);
         exit(EXIT_FAILURE);
     }
 
     // 读取prog
-    ctx = ebpf_init(status.prog);
+    ctx = ebpf_init(status.prog, 0);
 
     if (!ctx)
     {
-        write(pipe_fd, "Failed to load bpf prog!\n", PATH_MAX_SUPP);
+        info( "Failed to load bpf prog!\n");
         close(pipe_fd);
+        close(reload_fd);
         exit(EXIT_FAILURE);
     }
     if (status.verbose)
     {
         snprintf(buf, PATH_MAX_SUPP, "Loaded sandbox progam %s with fd=%d\n", status.prog, ctx->ctrl_fd);
-        write(pipe_fd, buf, PATH_MAX_SUPP);
+        info(buf);
+    }
+
+    struct clone_args args = {argv, ctx, wait_pipe, new_pipe, reload_fd, ""};
+    if(get_filename(argv[0], args.filename))
+    {
+        perror("failed to get filename");
+        close(pipe_fd);
+        close(reload_fd);
+        goto error;
     }
 
     // 根据模式写入规则到map中
     if(status.is_ACL)
     {
-        char tmp_elf[PATH_MAX_SUPP] = {0};
-        if(get_filename(argv[0], tmp_elf))
-        {
-            perror("failed to get filename");
-            goto error;
-        }
-        int err = read_acl(ctx, "./acl/model/model.txt", "./acl/model/policy.txt", buf, tmp_elf);
+        int err = read_acl_rbac(ctx, acl_model, acl_policy, buf, args.filename);
         if(err)
         {
-            write(pipe_fd, buf, PATH_MAX_SUPP);
+            info(buf);
             close(pipe_fd);
+            close(reload_fd);
             goto error;
         }
     }
@@ -370,19 +486,18 @@ static int run_elf_boesfs(char *command, int pipe_fd)
     }
 
     
-    struct clone_args args = {argv, ctx, wait_pipe, new_pipe};
-    
     //在创建子进程的同时创建新的namespace，子进程会在一个新user namespace中
     pid_t child_pid = clone(childFunc, child_stack + STACK_SIZE, flags, &args);
     if (child_pid == -1)
     {
-        write(pipe_fd, "clone() a process failed\n", PATH_MAX_SUPP);
+        info("clone() a process failed\n");
         close(pipe_fd);
+        close(reload_fd);
         goto error;
     }
 
     if (status.verbose)
-        write(pipe_fd, "succeed creating a new user namespace\n", PATH_MAX_SUPP);
+        info("succeed creating a new user namespace\n");
     // 关闭同步管道的读端口
     close(wait_pipe[0]);
 
@@ -391,18 +506,20 @@ static int run_elf_boesfs(char *command, int pipe_fd)
 	{
         write(wait_pipe[1], "1", 1);
         close(wait_pipe[1]);
-        write(pipe_fd, "failed to setgroups_control\n", PATH_MAX_SUPP);
+        info("failed to setgroups_control\n");
         close(pipe_fd);
+        close(reload_fd);
     	goto error;
     }
 
-    if (update_uid_map(child_pid, ROOT_UID, geteuid()) ||
-		update_gid_map(child_pid, ROOT_GID, getegid()))
+    if (update_uid_map(child_pid, geteuid(), geteuid()) ||
+		update_gid_map(child_pid, getegid(), getegid()))
 	{
         write(wait_pipe[1], "1", 1);
         close(wait_pipe[1]);
-        write(pipe_fd, "failed to update map\n", PATH_MAX_SUPP);
+        info("failed to update map\n");
         close(pipe_fd);
+        close(reload_fd);
     	goto error;
     }
     // 关闭同步管道的写口
@@ -410,12 +527,19 @@ static int run_elf_boesfs(char *command, int pipe_fd)
 
     close(new_pipe[1]);
     while (read(new_pipe[0], buf, PATH_MAX_SUPP) != 0)
-        write(pipe_fd, buf, PATH_MAX_SUPP);
+    {
+        if(!memcmp("mypid", buf, 5))
+            write(pipe_fd, buf + 5, 20);
+    }
     close(new_pipe[0]);
+    write(pipe_fd, &child_pid, 20);
     close(pipe_fd);
+    close(reload_fd);
+    ebpf_fini(ctx);
     // 等到子进程的结束
     if (waitpid(child_pid, NULL, 0) == -1)
-            goto error;
+        goto error;
+    exit(EXIT_SUCCESS);
 error:
     if (ctx)
         ebpf_fini(ctx);
@@ -427,11 +551,23 @@ void interactive(void)
     int choice;
     int yes;
     struct stat ststat;
-    getcwd(pwd, PATH_MAX_SUPP);
-    if(stat("./result", &ststat) || !S_ISDIR(ststat.st_mode))
-        mkdir("./result", 0774);
-    if(stat("./log", &ststat) || !S_ISDIR(ststat.st_mode))
-        mkdir("./log", 0774);
+    char path[PATH_MAX_SUPP] = {0};
+    char *home;
+    home = getenv("HOME");
+    snprintf(work_dir, 256, "%s/.boesfs", home);
+    if(stat(work_dir, &ststat) || !S_ISDIR(ststat.st_mode))
+        mkdir(work_dir, 0774);
+    snprintf(path, PATH_MAX_SUPP, "%s/result", work_dir);
+    if(stat(path, &ststat) || !S_ISDIR(ststat.st_mode))
+        mkdir(path, 0774);
+    snprintf(path, PATH_MAX_SUPP, "%s/log", work_dir);
+    if(stat(path, &ststat) || !S_ISDIR(ststat.st_mode))
+        mkdir(path, 0774);
+    snprintf(status.prog, PATH_MAX_SUPP, "%s/acl/prog/acl_prog.o", work_dir);
+    snprintf(acl_model, PATH_MAX_SUPP, "%s/acl/model/model.txt", work_dir);
+    snprintf(acl_policy, PATH_MAX_SUPP, "%s/acl/model/policy.txt", work_dir);
+    head = (pid_list *)malloc(sizeof(pid_list));
+    head->next = NULL;
 
     while (1)
     {
@@ -442,11 +578,11 @@ void interactive(void)
         switch (choice)
         {
             case 1:
-                yes = get_yn("Use User-defined-prog mode (default ACL mode)?[Y/n]");
+                yes = get_yn("Use User-defined-prog mode (default ACL/RBAC mode)?[Y/n]");
                 if(yes)
                 {
                     status.is_ACL = 0;
-                    memcpy(status.prog, "prog/user_prog.o", PATH_MAX_SUPP);
+                    snprintf(status.prog, PATH_MAX_SUPP, "%s/prog/user_prog.o", work_dir);
                     info("You are now in User-defined-prog mode\n");
                     info("Compiling prog/user_prog.c for you\n");
                     // 对用户更改过后的user_prog.c重新编译
@@ -459,7 +595,7 @@ void interactive(void)
                 else
                 {
                     status.is_ACL = 1;
-                    memcpy(status.prog, "./acl/prog/acl_prog.o", PATH_MAX_SUPP);
+                    snprintf(status.prog, PATH_MAX_SUPP, "%s/acl/prog/acl_prog.o", work_dir);
                     info("You are now in ACL mode\n");
                 }
                 break;
@@ -497,7 +633,7 @@ void interactive(void)
             {
                 char buf[PATH_MAX_SUPP] = {0};
                 char command[128] = {0};
-                int pipe_fd[2];
+                int pipe_fd[2], reload_fd[2];
 
                 // 获取需要执行的执行命令
                 get_command(command);
@@ -508,21 +644,35 @@ void interactive(void)
                     break;
                 }
                 // 生成结果文件路径和日志文件路径
-                snprintf(status.result_file, sizeof(status.result_file), "result/%s.txt", buf);
-                snprintf(status.log_file, sizeof(status.log_file), "%s/log/%s", pwd, buf);
+                snprintf(status.result_file, sizeof(status.result_file), "%s/result/%s.txt", work_dir, buf);
+                snprintf(status.log_file, sizeof(status.log_file), "%s/log/%s", work_dir, buf);
                 // 使用管道在子父进程间交换信息
                 pipe(pipe_fd);
+                pipe(reload_fd);
                 pid_t pid = fork();
                 if(pid == 0)
                 {
                     close(pipe_fd[0]);
-                    run_elf_boesfs(command, pipe_fd[1]);
+                    close(reload_fd[1]);
+                    run_elf_boesfs(command, pipe_fd[1], reload_fd[0]);
                 }
                 else
                 {
+                    pid_list *list;
                     close(pipe_fd[1]);
-                    while (read(pipe_fd[0], buf, PATH_MAX_SUPP) != 0)
-                        info(buf);
+                    close(reload_fd[0]);
+                    list = (pid_list *)malloc(sizeof(pid_list));
+                    if(read(pipe_fd[0], buf, 20) != 0)
+                    {
+                        list->exec_pid = atoi(buf);
+                    }
+                    if(read(pipe_fd[0], &list->pid, 20) == 0)
+                    {
+                        free(list);
+                    }
+                    list->fd = reload_fd[1];
+                    list->next = head->next;
+                    head->next = list;
                     close(pipe_fd[0]);
                 }
 
@@ -530,9 +680,16 @@ void interactive(void)
             }
             case 7:
                 // 打印最新的结果文件
-                dump_file(status.result_file);
+                if(!strcmp(status.result_file, "./sample.txt"))
+                    info("No result is generated right now\n");
+                else
+                    dump_file(status.result_file);
                 break;
             case 8:
+                reload_list();
+                break;
+            case 9:
+                release_list();
                 exit(0);
             default:
                 break;

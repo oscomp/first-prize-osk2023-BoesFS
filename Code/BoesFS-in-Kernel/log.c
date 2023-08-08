@@ -54,9 +54,10 @@ int log_func(void * data){
  * 
  * @param args 待格式化的参数
  * @param message 返回结果
+ * @param err 访问是否允许
  * @return int 0: 成功 1: 失败
  */
-int args_to_string(struct boesfs_args * args, char * message){
+int args_to_string(struct boesfs_args * args, char * message, int err){
     int pos = 0; // 字符串拼接指针
 
     int type = args->op;
@@ -67,6 +68,16 @@ int args_to_string(struct boesfs_args * args, char * message){
     if(message == NULL){
         printk("ERROR: message is NULL\n");
         return ERR;
+    }
+
+    // deny or allow
+    if(err >= 0){
+        memcpy(&message[pos], "[allow] ", strlen("[allow] ")+1);
+        pos += strlen("[allow] ");
+    }
+    else{
+        memcpy(&message[pos], "[deny] ", strlen("[deny] ")+1);
+        pos += strlen("[deny] ");
     }
         
     char * elfpath = args->elfpath;
@@ -91,10 +102,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         sprintf(log_other,"%d,%d",args->args.read_args.len, args->args.read_args.offset);
         len = strlen(log_other);
         memcpy(&message[pos], log_other, len);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_WRITE:
         memcpy(&message[pos], "write,", strlen("write,")+1);
@@ -107,10 +114,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         sprintf(log_other,"%d,%d",args->args.write_args.len, args->args.write_args.offset);
         len = strlen(log_other);
         memcpy(&message[pos], log_other, len);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_LOOKUP:
         memcpy(&message[pos], "lookup,", strlen("lookup,")+1);
@@ -123,10 +126,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         sprintf(log_other,"%d",args->args.lookup_args.flags);
         len = strlen(log_other);
         memcpy(&message[pos], log_other, len);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_OPEN:
         memcpy(&message[pos], "open,", strlen("open,")+1);
@@ -135,10 +134,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         memcpy(log_path, args->args.open_args.path, len+1);
         log_path[len] = '\0';
         sprintf(&message[pos],"%s",log_path);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_MKDIR:
         memcpy(&message[pos], "mkdir,", strlen("mkdir,")+1);
@@ -151,10 +146,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         sprintf(log_other,"%d",args->args.mkdir_args.mode);
         len = strlen(log_other);
         memcpy(&message[pos], log_other, len);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_UNLINK:
         memcpy(&message[pos], "unlink,", strlen("unlink,")+1);
@@ -163,10 +154,6 @@ int args_to_string(struct boesfs_args * args, char * message){
         memcpy(log_path, args->args.unlink_args.path, len+1);
         log_path[len] = '\0';
         sprintf(&message[pos],"%s",log_path);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
         break;
     case BOESFS_RMDIR:
         memcpy(&message[pos], "rmdir,", strlen("rmdir,")+1);
@@ -175,15 +162,159 @@ int args_to_string(struct boesfs_args * args, char * message){
         memcpy(log_path, args->args.rmdir_args.path, len+1);
         log_path[len] = '\0';
         sprintf(&message[pos],"%s",log_path);
-        pos += len;
-        message[pos] = '\n';
-        pos += 1;
-        message[pos] = '\0';
+        break;
+    case BOESFS_MKNOD:
+        memcpy(&message[pos], "mknod,", strlen("mknod,")+1);
+        pos += strlen("mknod,");
+        len = strlen(args->args.mknod_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.mknod_args.path);
+        memcpy(log_path, args->args.mknod_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d,%d",args->args.mknod_args.mode, args->args.mknod_args.dev);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_CREATE:
+        memcpy(&message[pos], "create,", strlen("create,")+1);
+        pos += strlen("create,");
+        len = strlen(args->args.create_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.create_args.path);
+        memcpy(log_path, args->args.create_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d",args->args.create_args.mode);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_LINK:
+        memcpy(&message[pos], "link,", strlen("link,")+1);
+        pos += strlen("link,");
+        len = strlen(args->args.link_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.link_args.path);
+        memcpy(log_path, args->args.link_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        len = strlen(args->args.link_args.linkpath) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.link_args.linkpath);
+        memcpy(log_other, args->args.link_args.linkpath, len+1);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_SYMLINK:
+        memcpy(&message[pos], "symlink,", strlen("symlink,")+1);
+        pos += strlen("symlink,");
+        len = strlen(args->args.symlink_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.symlink_args.path);
+        memcpy(log_path, args->args.symlink_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        len = strlen(args->args.symlink_args.linkpath) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.symlink_args.linkpath);
+        memcpy(log_other, args->args.symlink_args.linkpath, len+1);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_RENAME:
+        memcpy(&message[pos], "rename,", strlen("rename,")+1);
+        pos += strlen("rename,");
+        len = strlen(args->args.rename_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.rename_args.path);
+        memcpy(log_path, args->args.rename_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        len = strlen(args->args.rename_args.newpath) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.rename_args.newpath);
+        memcpy(log_other, args->args.rename_args.newpath, len+1);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_SETATTR:
+        memcpy(&message[pos], "setattr,", strlen("setattr,")+1);
+        pos += strlen("setattr,");
+        len = strlen(args->args.setattr_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.setattr_args.path);
+        memcpy(log_path, args->args.setattr_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d,%d,%d",args->args.setattr_args.mode, args->args.setattr_args.uid, args->args.setattr_args.gid);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_GETATTR:
+        memcpy(&message[pos], "getattr,", strlen("getattr,")+1);
+        pos += strlen("getattr,");
+        len = strlen(args->args.getattr_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.getattr_args.path);
+        memcpy(log_path, args->args.getattr_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s",log_path);
+        break;
+    case BOESFS_LLSEEK:
+        memcpy(&message[pos], "llseek,", strlen("llseek,")+1);
+        pos += strlen("llseek,");
+        len = strlen(args->args.llseek_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.llseek_args.path);
+        memcpy(log_path, args->args.llseek_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d,%d",args->args.llseek_args.offset, args->args.llseek_args.whence);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_MMAP:
+        memcpy(&message[pos], "mmap,", strlen("mmap,")+1);
+        pos += strlen("mmap,");
+        len = strlen(args->args.mmap_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.mmap_args.path);
+        memcpy(log_path, args->args.mmap_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"0x%lx,0x%lx",args->args.mmap_args.startaddr, args->args.mmap_args.endaddr);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_ITERATE:
+        memcpy(&message[pos], "iterate,", strlen("iterate,")+1);
+        pos += strlen("iterate,");
+        len = strlen(args->args.iterate_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.iterate_args.path);
+        memcpy(log_path, args->args.iterate_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s",log_path);
+        break;
+    case BOESFS_LOOKUP2:
+        memcpy(&message[pos], "lookup2,", strlen("lookup2,")+1);
+        pos += strlen("lookup2,");
+        len = strlen(args->args.lookup2_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.lookup2_args.path);
+        memcpy(log_path, args->args.lookup2_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d",args->args.lookup2_args.flags);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        break;
+    case BOESFS_STATFS:
+        memcpy(&message[pos], "statfs,", strlen("statfs,")+1);
+        pos += strlen("statfs,");
+        len = strlen(args->args.statfs_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.statfs_args.path);
+        memcpy(log_path, args->args.statfs_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s",log_path);
+        break;
+    case BOESFS_FSYNC:
+        memcpy(&message[pos], "fsync,", strlen("fsync,")+1);
+        pos += strlen("fsync,");
+        len = strlen(args->args.fsync_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.fsync_args.path);
+        memcpy(log_path, args->args.fsync_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d",args->args.fsync_args.len);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
         break;
     default:
         return ERR;
         break;
     }
+    pos += len;
+    message[pos] = '\n';
+    pos += 1;
+    message[pos] = '\0';
     return 0;
 }
 
@@ -193,9 +324,10 @@ int args_to_string(struct boesfs_args * args, char * message){
  * 
  * @param args 要往文件写入的参数结构
  * @param logfile 要写入的文件名
+ * @param err 访问是否允许
  * @return int -1: 成功 0: 失败
  */
-int boesfs_log(struct boesfs_args * args, char * logfile){
+int boesfs_log(struct boesfs_args * args, char * logfile, int err){
     struct log_info * log;
     log = (log_info *)kmalloc(sizeof(log_info),GFP_KERNEL);
     if(log == NULL)
@@ -206,7 +338,7 @@ int boesfs_log(struct boesfs_args * args, char * logfile){
 
     memset(message, 0, MESSAGE_MAX);
 
-    int ret = args_to_string(args, (char *)message);
+    int ret = args_to_string(args, (char *)message, err);
 
     if(ret < 0)
         return ERR;

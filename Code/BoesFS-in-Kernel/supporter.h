@@ -29,7 +29,7 @@ typedef const struct bpf_func_proto * bpf_perf_event_output_proto_t;
 typedef const struct bpf_func_proto * bpf_probe_read_str_proto_t;
 typedef struct list_head * list_head_t;
 // kill.c
-typedef int (*kill_pid_info_t)(int sig, struct siginfo *info, pid_t pid);
+typedef int (*__kill_pgrp_info_t)(int sig, struct siginfo *info, struct pid *pgrp);
 
 /* -------------------- 内核符号指针声明 END -------------------- */
 
@@ -55,5 +55,6 @@ extern bpf_perf_event_output_proto_t k_bpf_perf_event_output_proto;
 extern bpf_probe_read_str_proto_t k_bpf_probe_read_str_proto;
 extern list_head_t k_bpf_prog_head;
 
-extern kill_pid_info_t k_kill_pid_info;
+extern __kill_pgrp_info_t k___kill_pgrp_info;
+extern rwlock_t * k_tasklist_lock;
 /* -------------------- extern导出  END -------------------- */

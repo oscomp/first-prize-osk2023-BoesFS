@@ -253,6 +253,9 @@ static struct dentry *__boesfs_lookup(struct dentry *dentry,
 		args.args.lookup_args.flags = (int)flags;
 		memcpy(args.args.lookup_args.path, file_path, strlen(file_path) + 1);
 		// printk("file_path: %p\n", file_path);
+		//  dir tree root
+		args.dir_tree_root = BOESFS_SB(dentry->d_sb)->dir_tree_root;
+	
 		err = boesfs_run_prog(BOESFS_SB(dentry->d_sb)->prog_pos, &args);
 		
 		// 记录拒绝次数
@@ -260,9 +263,9 @@ static struct dentry *__boesfs_lookup(struct dentry *dentry,
 			BOESFS_SB(dentry->d_sb)->deny += 1;
 		
 		// log
-		if(err < 0 && BOESFS_SB(dentry->d_sb)->log==1){
+		if(BOESFS_SB(dentry->d_sb)->log==1){
 			// 输出审计日志
-			boesfs_log(&args, (char *)(BOESFS_SB(dentry->d_sb)->logpath));
+			boesfs_log(&args, (char *)(BOESFS_SB(dentry->d_sb)->logpath), err);
 		}
 
 		// kill
@@ -272,10 +275,11 @@ static struct dentry *__boesfs_lookup(struct dentry *dentry,
 				boesfs_kill((pid_t)BOESFS_SB(dentry->d_sb)->pid);
 		}
 
+		vfree((void *)path_buf);
+
 		if (err < 0)
 			goto out;
 		
-		vfree((void *)path_buf);
 		/* VFS functions args hook END */
 
 

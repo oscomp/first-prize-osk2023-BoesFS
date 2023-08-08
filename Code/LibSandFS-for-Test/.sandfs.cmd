@@ -1,1 +1,0 @@
-cmd_/home/boes/LibSandFS/sandfs := gcc  -o /home/boes/LibSandFS/sandfs /home/boes/LibSandFS/src/main.o /home/boes/LibSandFS/src/utils.o /home/boes/LibSandFS/src/ebpf.o /home/boes/LibSandFS/src/libbpf.o /home/boes/LibSandFS/src/bpf_load.o  -lelf -lcap -lpthread

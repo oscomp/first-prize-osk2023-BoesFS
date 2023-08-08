@@ -48,8 +48,6 @@ int boesfs_set_prog_pos(struct super_block *sb, uint32_t prog_fd){
     printk("INFO: set prog to super block is success! \n");
 
     return 0;
-
-
 }
 
 

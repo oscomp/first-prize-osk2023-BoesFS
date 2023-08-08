@@ -35,9 +35,11 @@
 #include <acl_public.h>
 
 static int verbose = 0;
-static int kill_num = 0;
+static int kill_num;
 static int has_log = 0;
-static char pwd[256] = {0};
+static char work_dir[256] = {0};
+static char model_file[256] = {0};
+static char policy_file[256] = {0};
 
 struct child_args {
     char **argv;        /* Command to be executed by child, with arguments */
@@ -143,7 +145,7 @@ childFunc(void *arg)
         {
             char tmp[PATH_MAX_SUPP] = {0};
             get_filename(args->argv[0], buf);
-            snprintf(tmp, sizeof(tmp), "%s/log/%s_%d.txt", pwd, buf, getpid());
+            snprintf(tmp, sizeof(tmp), "%s/log/%s_%d.txt", work_dir, buf, getpid());
             if(strlen(tmp) > 64)
             {
                 write(elf_pipe[1], "1", 1);
@@ -181,8 +183,10 @@ childFunc(void *arg)
         }
     }
 end:
-    if(mounted)
+    if(mounted){
+        // printf("umount!!!!\n");
         umount(args->mount_dir);
+    }
     exit(EXIT_FAILURE);
 }
 
@@ -192,18 +196,21 @@ void non_interactive(int argc, char *argv[])
 {
     info("Welcome to BoesFS-Agent!\n");
     int flags = SIGCHLD | CLONE_NEWUSER;
-    int opt, is_user = 0, is_acl = 0;
+    int opt, is_acl = 1;
     pid_t child_pid;
     struct child_args args;
-    char *prog = NULL;
-    char *model_file = "./acl/model/model.txt";
-    char *policy_file = "./acl/model/policy.txt";
+    char prog[256] = {0};
     ebpf_ctxtext_t *ctx = NULL;
-    char buf[256] = "";
+    char buf[256] = {0};
     struct stat ststat;
-    getcwd(pwd, PATH_MAX_SUPP);
-    if(stat("./log", &ststat) || !S_ISDIR(ststat.st_mode))
-        mkdir("./log", 0774);
+    char *home;
+    home = getenv("HOME");
+    snprintf(work_dir, 256, "%s/.boesfs", home);
+    if(stat(work_dir, &ststat) || !S_ISDIR(ststat.st_mode))
+        mkdir(work_dir, 0774);
+    snprintf(buf, PATH_MAX_SUPP, "%s/log", work_dir);
+    if(stat(buf, &ststat) || !S_ISDIR(ststat.st_mode))
+        mkdir(buf, 0774);
 
     /* Parse command-line options. The initial '+' character in
     the final getopt() argument prevents GNU-style permutation
@@ -211,7 +218,7 @@ void non_interactive(int argc, char *argv[])
     the 'command' to be executed by this program itself
     has command-line options. We don't want getopt() to treat
     those as options to this program. */
-    while ((opt = getopt(argc, argv, "+d:u::vk::la::")) != -1)
+    while ((opt = getopt(argc, argv, "+d:u::vk:l")) != -1)
     {
         switch (opt)
         {
@@ -219,8 +226,8 @@ void non_interactive(int argc, char *argv[])
             args.mount_dir = optarg;
             break;
         case 'u':
-            prog = optarg;
-            is_user = 1;
+            strncpy(prog, optarg, PATH_MAX_SUPP);
+            is_acl = 0;
             break;
         case 'v':
             verbose = 1;
@@ -231,30 +238,10 @@ void non_interactive(int argc, char *argv[])
         case 'l':
             has_log = 1;
             break;
-        // case 'm':
-        //     prog = "prog/acl_prog.o";
-        //     model_file = optarg;
-        //     if(policy_file)
-        //         is_acl = 1;
-        //     break;
-        // case 'r':
-        //     prog = "prog/acl_prog.o";
-        //     policy_file = optarg;
-        //     if(model_file)
-        //         is_acl = 1;
-        //     break;
-        case 'a':
-            prog = "acl/prog/acl_prog.o";
-            is_acl = 1;
-            break;
         default:
             usage(argv[0]);
         }
     }
-
-    if((is_user && is_acl) || (!is_user && !is_acl))
-        usage(argv[0]);
-
 
     if (verbose)
         print_status("=== Parent ===");
@@ -269,6 +256,9 @@ void non_interactive(int argc, char *argv[])
     // 检查ACL模式下用户给定的文件是否可访问
     if(is_acl)
     {
+        snprintf(prog, PATH_MAX_SUPP, "%s/acl/prog/acl_prog.o", work_dir);
+        snprintf(model_file, PATH_MAX_SUPP, "%s/acl/model/model.txt", work_dir);
+        snprintf(policy_file, PATH_MAX_SUPP, "%s/acl/model/policy.txt", work_dir);
         check_access(model_file);
         check_access(policy_file);
     }
@@ -288,7 +278,7 @@ void non_interactive(int argc, char *argv[])
     /* load sandboxing bpf program */
     //如上所述，插入bpf文件到沙盒层
     if (prog) {
-        ctx = ebpf_init(prog);
+        ctx = ebpf_init(prog, 0);
         if (!ctx) {
             fprintf(stderr, "Failed to load bpf prog!\n");
             exit(EXIT_FAILURE);
@@ -299,7 +289,7 @@ void non_interactive(int argc, char *argv[])
                     prog, ctx->ctrl_fd);
 
     }
-    if (is_user)
+    if (!is_acl)
     {
         int val = -EACCES;
 		int map_idx = 0; /* first map */
@@ -348,7 +338,7 @@ void non_interactive(int argc, char *argv[])
 			perror("ebpf_data_update UNACCESS");
 
     }
-    if(is_acl)
+    else
     {
         char tmp_elf[PATH_MAX_SUPP] = {0};
         if(get_filename(args.argv[0], tmp_elf))
@@ -356,13 +346,14 @@ void non_interactive(int argc, char *argv[])
             perror("failed to get filename");
             goto error;
         }
-        int err = read_acl(ctx, model_file, policy_file, buf, tmp_elf);
+        int err = read_acl_rbac(ctx, model_file, policy_file, buf, tmp_elf);
         if(err)
         {
             perror(buf);
             goto error;
         }
     }
+
 
     args.ctx = ctx;
 
@@ -391,8 +382,8 @@ void non_interactive(int argc, char *argv[])
     	goto error;
     }
 
-    if (update_uid_map(child_pid, ROOT_UID, geteuid()) ||
-		update_gid_map(child_pid, ROOT_GID, getegid()))
+    if (update_uid_map(child_pid, geteuid(), geteuid()) ||
+		update_gid_map(child_pid, getegid(), getegid()))
 	{
         write(args.pipe_fd[1], "1", 1);
         close(args.pipe_fd[1]);

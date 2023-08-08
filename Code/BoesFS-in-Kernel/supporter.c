@@ -58,7 +58,8 @@ bpf_perf_event_output_proto_t k_bpf_perf_event_output_proto = NULL;
 bpf_probe_read_str_proto_t k_bpf_probe_read_str_proto = NULL;
 list_head_t k_bpf_prog_head = NULL;
 
-kill_pid_info_t k_kill_pid_info = NULL;
+__kill_pgrp_info_t k___kill_pgrp_info = NULL;
+rwlock_t * k_tasklist_lock = NULL;
 /* --------------- 需要获取的内核符号声明 END ------------------- */
 
 
@@ -83,7 +84,8 @@ void get_all_symbol_addr(void){
 	k_bpf_get_current_task_proto = (bpf_get_current_task_proto_t)my_kallsyms_lookup("bpf_get_current_task_proto");
 	k_bpf_perf_event_output_proto = (bpf_perf_event_output_proto_t)my_kallsyms_lookup("bpf_perf_event_output_proto");
 	k_bpf_probe_read_str_proto = (bpf_probe_read_str_proto_t)my_kallsyms_lookup("bpf_probe_read_str_proto");
-	k_kill_pid_info = (kill_pid_info_t)my_kallsyms_lookup("kill_pid_info");
+	k___kill_pgrp_info = (__kill_pgrp_info_t)my_kallsyms_lookup("__kill_pgrp_info");
+    k_tasklist_lock = (rwlock_t *)my_kallsyms_lookup("tasklist_lock");
 	k_bpf_prog_head = (list_head_t)my_kallsyms_lookup("bpf_prog_types");
 }
 /* --------------- 需要获取的符号地址 END ------------------- */

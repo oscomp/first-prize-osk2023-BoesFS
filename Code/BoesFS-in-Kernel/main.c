@@ -10,6 +10,8 @@
  */
 
 #include "boesfs.h"
+#include "dir_tree.h"
+#include <linux/slab.h>
 #include <linux/module.h>
 #include <linux/bpf.h>
 
@@ -151,6 +153,24 @@ static int boesfs_read_super(struct super_block *sb, void *raw_data, int silent)
 		printk(KERN_INFO
 		       "boesfs: mounted on top of %s type %s\n",
 		       dev_name, lower_sb->s_type->name);
+	
+	/* init env for ebpf prog , such as dir_tree_root ... */
+	struct boesfs_args init_ebpf_args;
+	init_ebpf_args.op = BOESFS_INIT;
+	init_ebpf_args.dir_tree_root = NULL;
+	int ret = boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&init_ebpf_args);
+	// printk("mount : boesfs_run_prog BOESFS_INIT!\n");
+	/* init failed */
+	// printk("init_ebpf_args ret = %d , root = %p\n",ret,init_ebpf_args.dir_tree_root);
+	if(ret < 0 || init_ebpf_args.dir_tree_root == NULL){
+		err = -EINVAL;
+		goto out_freeroot;
+	} 
+	/* record env on superblock for later*/
+	BOESFS_SB(sb)->dir_tree_root = init_ebpf_args.dir_tree_root;
+	// printk("mount : dir_tree_root init %p!\n",BOESFS_SB(sb)->dir_tree_root);
+
+
 	goto out; /* all is well */
 
 	/* no longer needed: free_dentry_private_data(sb->s_root); */
@@ -182,6 +202,12 @@ struct dentry *boesfs_mount(struct file_system_type *fs_type, int flags,
 
 void boesfs_shutdown_super(struct super_block *sb)
 {
+	//  destroy something when the prog exit , such as dir tree ...
+	struct boesfs_args exit_ebpf_args;
+	exit_ebpf_args.op = BOESFS_DESTROY;
+	exit_ebpf_args.dir_tree_root = BOESFS_SB(sb)->dir_tree_root;
+	boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&exit_ebpf_args);
+
 	bpf_prog_put(BOESFS_SB(sb)->prog_pos); // 释放掉超级块对prog的引用
 	/* 后续看情况还要不要新增别的内容 */
 	return generic_shutdown_super(sb);
@@ -215,6 +241,12 @@ static int __init init_boesfs_fs(void)
 
 	err = boesfs_register_prog_type(); // 注册BoesFS prog 类型
 
+	dir_node_cache = kmem_cache_create("dir_node_cache", sizeof(struct dir_node), 0, SLAB_HWCACHE_ALIGN, NULL);
+	if(dir_node_cache == NULL) {
+		err = -ENOMEM;
+		goto out;
+	}
+
 	/* 修改rlimit配置文件 */
     if(user_num != limit_num)
         printk("ERROR: user num != limit num");
@@ -236,6 +268,9 @@ out:
 
 static void __exit exit_boesfs_fs(void)
 {
+	printk("dir node cache slab destroy!!\n");
+	kmem_cache_destroy(dir_node_cache);
+
 	boesfs_unregister_prog_type(); // 取消注册
 	boesfs_destroy_inode_cache();
 	boesfs_destroy_dentry_cache();

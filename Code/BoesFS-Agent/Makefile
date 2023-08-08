@@ -26,10 +26,14 @@ HOSTCFLAGS_bpf_load.o += -I$(objtree)/usr/include -I$(objtree)/tools/perf -Wno-u
 HOSTCFLAGS_libbpf.o += -I$(objtree)/usr/include -Wno-unused-variable
 HOSTLOADLIBES_boesfs += -lelf -lcap -lpthread
 
+TARGET_LIB := libboesfs.so
+lib_objs := src/utils.o src/ebpf.o src/libbpf.o src/bpf_load.o
 
 # Trick to allow make to be run from this directory
 all:
 	$(MAKE) -C /lib/modules/`uname -r`/build $$PWD/
+# $(TARGET_LIB): $(lib_objs)
+	gcc -shared -fPIC -o $(TARGET_LIB) $(lib_objs)
 
 clean:
 	$(MAKE) -C /lib/modules/`uname -r`/build M=$$PWD clean

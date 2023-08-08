@@ -26,14 +26,25 @@ static int (*bpf_trace_printk)(const char *fmt, int fmt_size, ...) =
 	(void *) BPF_FUNC_trace_printk;
 static void (*bpf_tail_call)(void *ctx, void *map, int index) =
 	(void *) BPF_FUNC_tail_call;
-static unsigned long long (*bpf_get_smp_processor_id)(void) =
+
+// static unsigned long long (*bpf_get_smp_processor_id)(void) =
+// 	(void *) BPF_FUNC_get_smp_processor_id;
+
+static int (*bpf_get_smp_processor_id)(struct boesfs_args* ctx,struct line* dir_tree_meta,void* map) = 
 	(void *) BPF_FUNC_get_smp_processor_id;
+
 static unsigned long long (*bpf_get_current_pid_tgid)(void) =
 	(void *) BPF_FUNC_get_current_pid_tgid;
 static unsigned long long (*bpf_get_current_uid_gid)(void) =
 	(void *) BPF_FUNC_get_current_uid_gid;
-static int (*bpf_get_current_comm)(void *buf, int buf_size) =
+
+// static int (*bpf_get_current_comm)(void *buf, int buf_size) =
+// 	(void *) BPF_FUNC_get_current_comm;
+
+static int (*bpf_get_current_comm)(struct boesfs_args* ctx) =
 	(void *) BPF_FUNC_get_current_comm;
+
+
 static int (*bpf_perf_event_read)(void *map, int index) =
 	(void *) BPF_FUNC_perf_event_read;
 static int (*bpf_clone_redirect)(void *ctx, int ifindex, int flags) =
@@ -58,14 +69,21 @@ static int (*bpf_skb_get_tunnel_opt)(void *ctx, void *md, int size) =
 	(void *) BPF_FUNC_skb_get_tunnel_opt;
 static int (*bpf_skb_set_tunnel_opt)(void *ctx, void *md, int size) =
 	(void *) BPF_FUNC_skb_set_tunnel_opt;
-static unsigned long long (*bpf_get_prandom_u32)(void) =
+	
+// static unsigned long long (*bpf_get_prandom_u32)(void) =
+// 	(void *) BPF_FUNC_get_prandom_u32;
+static uint32_t (*bpf_get_prandom_u32)(struct boesfs_args *ctx, int mode) =
 	(void *) BPF_FUNC_get_prandom_u32;
+
 static int (*bpf_xdp_adjust_head)(void *ctx, int offset) =
 	(void *) BPF_FUNC_xdp_adjust_head;
 static int (*bpf_boesfs_read_args)(int type ,void* p, void* pp) = 
     (void *) BPF_FUNC_boesfs_read_args;
-static void *(*bpf_boesfs_acl_dfs_path)(void * p_map , void* path) = 
+static int (*bpf_boesfs_acl_dfs_path)(struct boesfs_args *ctx,void *path,struct policy * dst,int constant) = 
     (void *) BPF_FUNC_boesfs_acl_dfs_path;
+// static int (*bpf_boesfs_test_func)(void) = 
+//     (void *) BPF_FUNC_boesfs_test_func;
+
 
 /* llvm builtin functions that eBPF C program may use to
  * emit BPF_LD_ABS and BPF_LD_IND instructions

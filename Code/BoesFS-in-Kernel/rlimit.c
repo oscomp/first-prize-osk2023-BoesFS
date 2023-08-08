@@ -47,6 +47,13 @@ int write_func(void * info){
 }
 
 
+/**
+ * @brief 内核写资源限制配置文件，修改memlock资源限制
+ * 
+ * @param user 用户名
+ * @param limit memlock资源限制大小
+ * @return int 0表示成功,-1表示失败
+ */
 int set_user_limits(void * user, int limit){
     char *info1;
     char *info2;
@@ -85,81 +92,3 @@ int set_user_limits(void * user, int limit){
 	}
     return 0;
 }
-
-// #include "boesfs.h"
-// #include "supporter.h"
-// #include <linux/types.h>
-// #include <linux/uidgid.h>
-// #include <linux/user.h>
-// #include <uapi/asm-generic/posix_types.h>
-
-
-/* 
-    注：内核模块去改rlimit的方式最终以失败告终
-        最终决定修改rlimit配置文件
-        以下部分可能只会用于rlimit相关的调试用
-        不会再纳入项目功能上
-*/
-
-// #include <linux/resource.h>
-
-// int boesfs_setrlimit(pid_t pid){
-
-//     struct rlimit new_rlim = {RLIM_INFINITY, RLIM_INFINITY};
-
-//     struct task_struct * target_task_struct;
-
-//     rcu_read_lock();
-//     target_task_struct =  k_find_task_by_vpid(pid);
-//     rcu_read_unlock();
-
-
-//     return k_do_prlimit(target_task_struct, RLIMIT_MEMLOCK, &new_rlim, NULL);
-
-// }
-
-// #include <linux/sched.h>
-// typedef typeof(find_task_by_vpid) * find_task_by_vpid_t;
-// extern find_task_by_vpid_t k_find_task_by_vpid;
-
-// find_task_by_vpid_t k_find_task_by_vpid = NULL;
-// k_find_task_by_vpid = (find_task_by_vpid_t)my_kallsyms_lookup("find_task_by_vpid");
-
-// #include <linux/resource.h>
-// typedef typeof(do_prlimit) * do_prlimit_t;
-// extern do_prlimit_t k_do_prlimit;
-
-// do_prlimit_t k_do_prlimit = NULL;
-// k_do_prlimit = (do_prlimit_t)my_kallsyms_lookup("do_prlimit");
-
-
-// int boesfs_reset_locked_vm(uid_t uid){
-//     int flag = 0;
-
-//     #if defined(CONFIG_PERF_EVENTS) || defined(CONFIG_BPF_SYSCALL)
-// 	flag = 1;
-//     #endif
-
-//     if(flag==0)
-//         return -1;
-
-//     struct user_struct * user;
-//     struct kuid_t kuid_test;
-
-//     kuid_test.val = 1000;
-
-//     // user = find_user(uid);
-//     user = find_user(kuid_test);
-
-//     printk("%d", user->locked_vm);
-
-//     return 0;
-
-// }
-
-// #include <linux/user.h>
-// typedef typeof(find_user) * find_user_t;
-// extern find_user_t k_find_user;
-
-// find_user_t k_find_user = NULL;
-// k_find_user = (find_user_t)my_kallsyms_lookup("find_user");

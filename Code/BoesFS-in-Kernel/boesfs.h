@@ -79,6 +79,9 @@
 /* useful for tracking code reachability */
 #define UDBG printk(KERN_DEFAULT "DBG:%s:%s:%d\n", __FILE__, __func__, __LINE__)
 
+/* struct dir_node prototype */
+struct dir_node;
+
 /* operations vectors defined in specific files */
 extern const struct file_operations boesfs_main_fops;
 extern const struct file_operations boesfs_dir_fops;
@@ -126,7 +129,7 @@ extern char * get_absolute_path_from_dentry_struct(struct dentry *, void *);
 extern int boesfs_kill(pid_t);
 
 // log.c
-extern int boesfs_log(struct boesfs_args *, char *);
+extern int boesfs_log(struct boesfs_args *, char *, int);
 
 // supporter.c
 extern void get_all_symbol_addr(void);
@@ -165,8 +168,9 @@ struct boesfs_sb_info {
 	int kill; // 是否开启终止选项
 	int deny; // 拒绝次数
 	int log; // 是否开启日志选项
-	char logpath[SINGLE_PATH_MAX]; // 日志文件路径
-	char elfpath[SINGLE_PATH_MAX]; // 被沙盒的进程名
+	struct dir_node* dir_tree_root;	//  dir tree 根节点
+	char logpath[SINGLE_PATH_MAX]; 	// 日志文件路径
+	char elfpath[SINGLE_PATH_MAX]; 	// 被沙盒的进程名
 };
 
 /*
