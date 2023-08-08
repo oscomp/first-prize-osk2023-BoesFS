@@ -6,12 +6,18 @@ bin-release/
 
 # Other files and folders
 .settings/
+.tmp_versions/
 
 # Executables
 *.swf
 *.air
 *.ipa
 *.apk
+*.o
+*.order
+*.cmd
+*.symvers
+
 
 # Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
 # should NOT be excluded as they contain compiler settings and other important

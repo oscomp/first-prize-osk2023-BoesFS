@@ -1,4 +1,0 @@
-schema_version: 20180708
-name: gradle_build
-version: 0.0.41
-runtime: docker
