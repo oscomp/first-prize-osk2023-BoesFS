@@ -1,7 +1,3 @@
-## FaaS
-
-![FaaS实例](../images/faas%E5%AE%9E%E4%BE%8B.png)
-
 ## FileBench
 
 ### filebench简介

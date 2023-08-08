@@ -202,7 +202,6 @@ make -j4
 
 目前boesfs的inode.c（已解决），super.c（已解决），lookup.c（已解决），mmap.c（已解决）存在问题，需要修改代码符合4.19.269版本的vfs函数
 
-
 编译成功
 ![编译成功](../images/开发环境搭建/编译成功.png)
 然后执行命令安装
@@ -257,7 +256,9 @@ sudo insmod boesfs.ko
 mkdir Kernel
 cd Kernel
 ```
+
 上传下载的linux-4.11.12.tar.xz源码
+
 ```shell
 sudo chmod 777 linux-4.11.12.tar.xz
 tar -xvf linux-4.11.12.tar.xz -C /home/boes/Kernel
@@ -275,9 +276,11 @@ make menuconfig
 
 直接退出，然后
 修改.config中的CONFIG_SYSTEM_TRUSTED_KEYS改为空值，
+
 ```shell
 CONFIG_SYSTEM_TRUSTED_KEYS=""
 ```
+
 修改必要的内核源码
 （include/uapi/linux/bpf.h和kernel/bpf/syscall.c）
 根据[博客](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=b21ebf2fb4cde1618915a97cc773e287ff49173e)修改内核源码
@@ -295,7 +298,6 @@ sudo reboot
 ```
 
 开机失败
-
 
 ### debian 11
 
@@ -417,6 +419,7 @@ sudo update-initramfs -c -k 5.10.162
 sudo update-grub
 sudo reboot
 ```
+
 #### 模块化编译boesfs
 
 由于是在wrapfs的基础上开发，之前的版本不适配5.10.0的内核，编译时出现了很多error，故采用wrapfs-5.11版本进行改造
@@ -443,6 +446,7 @@ make
 安装流程与debian11基本一致
 
 debian 9 阿里源
+
 ```txt
 deb http://mirrors.aliyun.com/debian-archive/debian stretch main contrib non-free
 #deb http://mirrors.aliyun.com/debian-archive/debian stretch-proposed-updates main non-free contrib
@@ -462,7 +466,9 @@ deb-src http://mirrors.aliyun.com/debian-archive/debian-security stretch/updates
 mkdir Kernel
 cd Kernel
 ```
+
 上传下载的linux-4.11.12.tar.xz源码
+
 ```shell
 sudo chmod 777 linux-4.11.12.tar.xz
 tar -xvf linux-4.11.12.tar.xz -C /home/boes/Kernel
@@ -490,7 +496,6 @@ sudo reboot
 ```
 
 开机后发现内核版本已替换成功
-
 
 #### 模块化编译boesfs
 

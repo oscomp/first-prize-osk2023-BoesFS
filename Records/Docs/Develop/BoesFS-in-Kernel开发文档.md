@@ -1,4 +1,4 @@
-# BoesFS-in-Kernel开发文档
+BoesFS-in-Kernel开发文档
 
 ## 1 BoesFS-in-Kernel总体介绍
 
@@ -42,14 +42,14 @@ BoesFS-in-Kernel是BoesFS项目的内核驱动部分，以一个可以动态插�
 
 目前BoesFS-Agent和BoesFS-in-Kernel**所约定的传递参数的格式和字段含义**，如下表所示：
 
-| 字段    | 类型       | 含义                                                         |
-| ------- | ---------- | ------------------------------------------------------------ |
-| fd      | 无符号整型 | BoesFS-Agent加载到内核的eBPF字节码的用户态fd指针             |
-| pid     | 无符号整型 | 运行起的被沙盒程序的进程pid                                  |
+| 字段    | 类型       | 含义                                                                              |
+| ------- | ---------- | --------------------------------------------------------------------------------- |
+| fd      | 无符号整型 | BoesFS-Agent加载到内核的eBPF字节码的用户态fd指针                                  |
+| pid     | 无符号整型 | 运行起的被沙盒程序的进程pid                                                       |
 | kill    | 无符号整型 | 是否开启终止异常进程，kill如果为0则不开启，否则开启，并且kill的值为拒绝次数最大值 |
-| log     | 布尔类型   | log为0表示不写日志，log为1表示写日志                         |
-| logpath | 字符串     | 审计日志文件的文件名                                         |
-| elfpath | 字符串     | 不可信程序的程序名                                           |
+| log     | 布尔类型   | log为0表示不写日志，log为1表示写日志                                              |
+| logpath | 字符串     | 审计日志文件的文件名                                                              |
+| elfpath | 字符串     | 不可信程序的程序名                                                                |
 
 **mount系统调用及其raw_data参数是BoesFS-Agent和BoesFS交互的桥梁**。文件系统类型（file_system_type）的mount接口原型的参数raw_data，为mount系统调用提供了挂载时向mount接口函数传递数据的方式。BoesFS-Agent向BoesFS-in-Kernel传递数据就是通过raw_data参数完成，以约定格式的字符串形式传递。
 
@@ -59,6 +59,7 @@ BoesFS-in-Kernel是BoesFS项目的内核驱动部分，以一个可以动态插�
 
 下面展示了BoesFS超级块附加信息的数据结构。
 
+维护dir_tree_root原因：受eBPF机制限制，字节码不能访问全局变量，故只能由沙盒层维护起来，每次调用时传入.
 ```c
 struct boesfs_sb_info {
 	struct super_block *lower_sb; // BFS的超级块指针
@@ -67,14 +68,15 @@ struct boesfs_sb_info {
 	int kill; // 是否开启终止选项
 	int deny; // 拒绝次数
 	int log; // 是否开启日志选项
-	char logpath[SINGLE_PATH_MAX]; // 日志文件路径
-	char elfpath[SINGLE_PATH_MAX]; // 被沙盒的进程名
+	struct dir_node* dir_tree_root;	//  dir tree 根节点
+	char logpath[SINGLE_PATH_MAX];  // 日志文件路径
+	char elfpath[SINGLE_PATH_MAX];  // 被沙盒的进程名
 };
 ```
 
 实现这解析BoesFS-Agent参数的这部分逻辑的代码主要在Code/BoesFS-in-Kernel/parse.c中实现。
 
-### BoesFS的eBPF支持实现
+### * BoesFS的eBPF支持实现
 
 **第一，介绍BoesFS的动态eBPF prog类型注册和注销**。BoesFS在内核中新增了自定义的eBPF hook点，需要在内核中注册一个新的eBPF字节码类型。在Linux 4.11及其以下的版本，注册新的eBPF字节码类型可以在内核模块中动态的完成，在更高的Linux内核版本上，注册新的eBPF字节码类型只能在修改内核源代码的基础上完成。我们在Linux 4.11上探索和实现了eBPF动态注册的内核模块化实现（具体实现参考eBPF Helper一节）。在内核模块安装（insmod）的时候，会调用eBPF Helper封装好的注册方法进行eBPF新的类型进行注册。在内核模块卸载（rmmod）的时候，也会调用对应的方法进行类型的取消注册。具体参考Code/BoesFS-in-Kernel/main.c中的实现。
 
@@ -131,14 +133,14 @@ struct dentry *boesfs_mount(struct file_system_type *fs_type, int flags,
 static int boesfs_read_super(struct super_block *sb, void *raw_data, int silent)
 {
 	...
-      
+  
 	struct boesfs_mount_data * mount_data = (boesfs_mount_data * raw_data);
 	char *dev_name = mount_data->dev_name;
 	char * prog_info = mount_data->prog_info;
 	int prog_fd;
   
 	...
-      
+  
 	/* BoesFS get prog_fd*/
 	prog_fd = boesfs_get_prog_fd(prog_info);// 从prog_info得到prog_fd
 
@@ -154,6 +156,10 @@ static int boesfs_read_super(struct super_block *sb, void *raw_data, int silent)
 	if (boesfs_set_prog_pos(sb, prog_fd))
 		printk("Error: Set prog pos failed\n");
     ...
+    //  init dir tree , and record the root
+    boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&init_ebpf_args);
+    BOESFS_SB(sb)->dir_tree_root = init_ebpf_args.dir_tree_root
+
 }
 ```
 
@@ -165,6 +171,8 @@ static int boesfs_read_super(struct super_block *sb, void *raw_data, int silent)
 void boesfs_shutdown_super(struct super_block *sb)
 {
 	bpf_prog_put(BOESFS_SB(sb)->prog_pos); // 释放掉超级块对prog的引用
+    //  销毁字节码申请的内存
+    boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&exit_ebpf_args);
 	return generic_shutdown_super(sb);
 }
 ```
@@ -189,105 +197,482 @@ static struct file_system_type boesfs_fs_type = {
 
 #### BoesFS hooked VFS operations
 
-目前boesfs拟支持的API（VFS operations）拟包括：
+BoesFS的采集能力介绍
 
-- [x] read
-- [x] write
-- [x] lookup
-- [x] open
-- [x] unlink
-- [x] mkdir
-- [x] rmdir
-- [ ] link
-- [ ] symlink
-- [ ] readlink
+- VFS四大抽象对象的全部覆盖(file、inode、dentry、super block)
+- 面向User Space使用的VFS API全部覆盖（read、...、mmap、statfs）
+- 从最底层接口出发，具备防劫持能力，且最细粒度控制能力
+- 在上述基础上，能覆盖所有文件相关的系统调用，以及系统调用之外的函数接口。
+- 极其优秀的文件系统沙盒能力和检测能力
 
-- [ ] create
-- [ ] mknod
-- [ ] rename
-- [ ] setattr
-- [ ] getattr
-- [ ] llseek
-- [ ] iterate
-- [ ] d_revalidate
-- [ ] d_release
-- [ ] put_super
-- [ ] statfs
-- [ ] remount_fs
+目前boesfs拟支持的API（VFS operations）（共20个）拟包括：
+
+- [X] read
+- [X] write
+- [X] lookup
+- [X] open
+- [X] unlink
+- [X] mkdir
+- [X] rmdir
+- [X] mknod
+- [X] create
+- [X] link
+- [X] symlink
+- [X] rename
+- [X] setattr
+- [X] getattr
+- [X] llseek
+- [X] iterate
+- [X] mmap
+- [X] d_revalidate(lookup2)
+- [X] statfs
+- [X] fsync
 
 目前boesfs拟支持的对象包括：
 
-- [x] file
-- [x] inode
-- [ ] dentry
-- [ ] super block
+- [X] file
+- [X] inode
+- [X] dentry
+- [X] super block
 
 其中，BoesFS导出的API和VFS对象对应关系如下表：
 
-| VFS对象     | BoesFS导出的API                                              |
-| ----------- | ------------------------------------------------------------ |
-| file        | read、write、open、iterate、llseek、                         |
-| inode       | lookup、unlink、mkdir、rmdir、readlink、create、mknod、rename、setattr、getattr、link、symlink、 |
-| dentry      | d_revalidate、d_release                                      |
-| super block | statfs、remountfs、put_super、remount_fs                     |
+| VFS对象     | BoesFS导出的API                                                                      |
+| ----------- | ------------------------------------------------------------------------------------ |
+| file        | read、write、open、llseek、iterate、mmap、fsync                                      |
+| inode       | lookup、unlink、mkdir、rmdir、create、mknod、rename、setattr、getattr、link、symlink |
+| dentry      | d_revalidate(lookup2)                                                                |
+| super block | statfs                                                                               |
 
-注：加粗的表示项目第一阶段试点的hook列表。
+BoesFS项目hook的函数及其采集的原因和场景分析，如下表所示：
 
-BoesFS部分hook的函数及其采集的参数、采集的原因和场景分析，如下表所示：
+| 编号 | API函数               | 对应的操作对象 | hook原因描述                                                                              |
+| ---- | --------------------- | -------------- | ----------------------------------------------------------------------------------------- |
+| 1    | read                  | file           | 读取一个文件需要通过read函数。                                                            |
+| 2    | write                 | file           | 往一个文件里写需要通过write函数。                                                         |
+| 3    | lookup                | inode          | 访问一个文件需要都要通过lookup函数。例如，可以实现隐私文件对不可信应用的完全隐藏。        |
+| 4    | open                  | file           | 打开一个文件需要经过open函数。                                                            |
+| 5    | mkdir                 | inode          | 创建一个文件夹需要通过mkdir函数。比如允许在哪个位置下创建文件夹，是否允许创建隐藏文件夹。 |
+| 6    | unlink                | inode          | 删除一个文件需要都要通过unlink函数。                                                      |
+| 7    | rmdir                 | inode          | 采集理由同unlink。不同之处在于删除一个文件夹。                                            |
+| 8    | mknod                 | inode          | 创建一个特殊文件需要通过mknod函数。                                                       |
+| 9    | create                | inode          | 创建一个普通文件需要通过create函数。                                                      |
+| 10   | link                  | inode          | 创建一个硬链接需要通过link函数。                                                          |
+| 11   | symlink               | inode          | 创建一个符号链接需要通过link函数。                                                        |
+| 12   | rename                | inode          | 重命令一个文件需要通过rename函数。                                                        |
+| 13   | setattr               | inode          | 设置可执行权限chmod或者修改所属用户和用户chown组需要通过setattr函数。                     |
+| 14   | getattr               | inode          | 获取一个文件的元信息需要通过getattr函数。                                                 |
+| 15   | llseek                | file           | 定位文件偏移量需要通过llseek函数。                                                        |
+| 16   | iterate               | file           | 遍历一个目录文件需要通过iterate函数。                                                     |
+| 17   | mmap                  | file           | 将文件映射到内存需要通过mmap函数。                                                        |
+| 18   | d_revalidate(lookup2) | dentry         | 访问一个文件还可能通过d_revalidate函数。                                                  |
+| 19   | statfs                | super          | 查看一个文件系统的信息需要通过statfs函数。                                                |
+| 20   | fsync                 | file           | 强行进行文件的磁盘同步需要通过fsync函数。                                                 |
 
-| 编号 | API函数      | 检查参数个数 | 支持的参数列表                                                                                       | 对应的操作对象 | hook原因描述                                                                                                                                             |
-| ---- | ------------ | ------------ | ---------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | read         | 3            | ①char filename[PATH_MAX]，文件完整路径名。②int len: 读取数据的长度。③int offset: 读取的偏移指针。 | file           | 读取一个文件需要通过read函数。用户可以利用read编写规则，设置文件读取相关的沙盒控制。允许读取的文件的文件名列表，允许读多少数据，允许从哪里开始读等。     |
-| 1    | write        | 3            | ①char filename[PATH_MAX]，文件完整路径名。②int len: 读取数据的长度。③int offset: 写入的偏移指针。 | file           | 往一个文件里写需要通过write函数。用户可以利用write编写规则，设置文件写入相关的沙盒控制。允许写入文件的文件名列表，允许写多少数据，允许从哪里开始写等。   |
-| 2    | lookup       | 2            | ①char filename[PATH_MAX]，文件完整路径名。②int flags: lookup标志位。                               | inode          | 访问一个文件需要都要通过lookup函数。用户可以利用lookup编写规则，设置文件访问相关的沙盒控制。实现隐私文件对不可信应用的完全隐藏。                         |
-| 3    | open         | 1            | ①char filename[PATH_MAX]，文件完整路径名。                                                          | file           | 打开一个文件需要经过open函数。用户可以利用open编写规则，设置文件打开相关的沙盒控制。允许进程打开哪些文件。                                               |
-| 4    | mkdir        | 2            | ①char filename[PATH_MAX]，文件完整路径名。②int mode，创建的模式                                    | inode          | 创建一个文件夹需要通过mkdir函数。用户可以利用mkdir编写规则，设置进程允许创建目录相关的沙盒控制。比如允许在哪个位置下创建文件夹，是否允许创建隐藏文件夹。 |
-| 5    | unlink       | 1            | ①char filename[PATH_MAX]，文件完整路径名。                                                          | inode          | 删除一个文件需要都要通过unlink函数。用户可以利用unlink编写规则，设置文件删除相关的沙盒控制。实现禁止不可信文件随意删除本机文件。                         |
-| 6    | rmdir        | 1            | ①char filename[PATH_MAX]，文件完整路径名。                                                          | inode          | 采集理由同unlink。不同之处在于删除一个文件夹。                                                                                                           |
-| 7    | readlink     |              |                                                                                                      |                |                                                                                                                                                          |
-| 8    | link         |              |                                                                                                      |                |                                                                                                                                                          |
-| 9    | symlink      |              |                                                                                                      |                |                                                                                                                                                          |
-| 10   | create       |              |                                                                                                      |                |                                                                                                                                                          |
-| 11   | mknod        |              |                                                                                                      |                |                                                                                                                                                          |
-| 12   | rename       |              |                                                                                                      |                |                                                                                                                                                          |
-| 13   | link         |              |                                                                                                      |                |                                                                                                                                                          |
-| 14   | setattr      |              |                                                                                                      |                |                                                                                                                                                          |
-| 15   | getattr      |              |                                                                                                      |                |                                                                                                                                                          |
-| 16   | llseek       |              |                                                                                                      |                |                                                                                                                                                          |
-| 17   | iterate      |              |                                                                                                      |                |                                                                                                                                                          |
-| 18   | d_revalidate |              |                                                                                                      |                |                                                                                                                                                          |
-| 19   | d_release    |              |                                                                                                      |                |                                                                                                                                                          |
-| 20   | put_super    |              |                                                                                                      |                |                                                                                                                                                          |
-| 21   | statfs       |              |                                                                                                      |                |                                                                                                                                                          |
-| 22   | remount_fs   |              |                                                                                                      |                |                                                                                                                                                          |
+BoesFS项目hook的函数的采集参数，如下表所示：
 
-详细整理vfs op函数的全部原型...
+| 编号 | API函数               | 检查参数个数 | arg1                                          | arg2                                            | arg3                                          | arg4                  |
+| ---- | --------------------- | ------------ | --------------------------------------------- | ----------------------------------------------- | --------------------------------------------- | --------------------- |
+| 1    | read                  | 3            | char path[PATH_MAX]，文件完整路径名           | int len，读取数据的长度                         | int offset，读取的偏移指针                    |                       |
+| 2    | write                 | 3            | char path[PATH_MAX]，文件完整路径名           | int len，读取数据的长度                         | int offset，写入的偏移指针                    |                       |
+| 3    | lookup                | 2            | char path[PATH_MAX]，文件完整路径名           | int flags，lookup标志位                         |                                               |                       |
+| 4    | open                  | 1            | char path[PATH_MAX]，文件完整路径名           |                                                 |                                               |                       |
+| 5    | mkdir                 | 2            | char path[PATH_MAX]，文件完整路径名           | int mode，创建的模式                            |                                               |                       |
+| 6    | unlink                | 1            | char path[PATH_MAX]，文件完整路径名           |                                                 |                                               |                       |
+| 7    | rmdir                 | 1            | char path[PATH_MAX]，文件完整路径名           |                                                 |                                               |                       |
+| 8    | mknod                 | 3            | char path[PATH_MAX]，文件完整路径名           | int mode，创建的模式                            | int dev，设备类型                             |                       |
+| 9    | create                | 2            | char path[PATH_MAX]，文件完整路径名           | int mode，创建的模式                            |                                               |                       |
+| 10   | link                  | 2            | char path[PATH_MAX]，被链接文件完整路径名     | char linkpath[PATH_MAX]，链接文件完整路径名     |                                               |                       |
+| 11   | symlink               | 2            | char path[PATH_MAX]，被链接文件完整路径名     | char linkpath[PATH_MAX]，链接文件完整路径名     |                                               |                       |
+| 12   | rename                | 2            | char path[PATH_MAX]，文件旧的完整路径名       | char newpath[PATH_MAX]，文件新的完整路径名      |                                               |                       |
+| 13   | setattr               | 4            | char path[PATH_MAX]，文件完整路径名           | int mode，模式                                  | int uid，所属用户                             | int gid，所属的用户组 |
+| 14   | getattr               | 1            | char path[PATH_MAX]，文件完整路径名           |                                                 |                                               |                       |
+| 15   | llseek                | 3            | char path[PATH_MAX]，文件完整路径名           | int offset，相对于基地址的偏移                  | int whence，llseek的偏移基地址类型            |                       |
+| 16   | iterate               | 1            | char path[PATH_MAX]，待遍历的目录路径名       |                                                 |                                               |                       |
+| 17   | mmap                  | 3            | char path[PATH_MAX]，文件完整路径名           | void* startaddr，映射到的连续内存区域的起始地址 | void* endaddr，映射到的连续内存区域的起始地址 |                       |
+| 18   | d_revalidate(lookup2) | 2            | char path[PATH_MAX]，文件完整路径名           | int flags，lookup标志位                         |                                               |                       |
+| 19   | statfs                | 1            | char path[PATH_MAX]，用于查看文件系统的路径名 |                                                 |                                               |                       |
+| 20   | fsync                 | 2            | char path[PATH_MAX]，待刷文件完整路径名       | int len，同步数据大小                           |                                               |                       |
 
 #### 采集参数的格式定义
 
-待补充
+- 参数统一定义
+
+BoesFS所有API（如read、write等）采集的参数由boesfs_args_t结构体统一表示。这个统一的结构体是BoesFS和eBPF Helper字节码进行交互的上下文结构体ctx。
+
+boesfs_args_t结构体包含三个成员：
+
+| 成员                        | 描述                         |
+| --------------------------- | ---------------------------- |
+| int op                      | 参数类型（如read、write等）  |
+| union_args_t	args           | 不同类型的参数，用联合体表示 |
+| char elfpath[PATH_MAX_SUPP] | 发起文件请求的程序名         |
+
+```c
+typedef struct boesfs_args{
+    int op;
+	union_args_t	args;
+	char elfpath[PATH_MAX_SUPP];
+}boesfs_args_t;
+```
+
+- 参数类型的宏
+
+不同的参数类型通过宏定义进行表示。
+
+```c
+#define BOESFS_READ 	0
+#define BOESFS_WRITE 	1
+#define BOESFS_LOOKUP	2
+#define BOESFS_OPEN		3
+#define BOESFS_MKDIR	4
+#define BOESFS_UNLINK	5
+#define BOESFS_RMDIR	6
+...
+```
+
+- 不同类型的参数的结构体
+
+不同的参数类型会对应不同的参数成员，对于每种操作(vfs_function),采集的参数都有一个结构体对应。以read和lookup为例，对应的参数类型定义如下：
+
+read
+
+```c
+typedef struct read_boesfs_args{
+	char path[PATH_MAX_SUPP];
+	int len;
+	int offset;
+}read_boesfs_args_t;
+```
+
+lookup
+
+```c
+typedef struct lookup_boesfs_args{
+	char path[PATH_MAX_SUPP];
+	int flags;
+}lookup_boesfs_args_t;
+```
+
+其他API的参数类型类似上述两种参数类型的表示，通过查阅BoesFS支持的参数列表和源码ebpf_helper.h了解更详细内容。
+
+- 不同类型的参数的联合体
+
+由于eBPF的字节码检查机制，其中字节码的访问地址越界检查是通过检测字节码访存范围是否超过上下文的大小来确定的，这个检查是加载字节码时静态确定的。因此，每次传入的上下文的大小应该是固定的。但是不同类型的参数的结构体大小不一，这可能会带来越界访问的问题。
+
+因此我们采用的解决方案是，使用一个不同类型的参数的联合体union_args_t来统一表示所有的参数。
+
+```c
+typedef union args{
+	lookup_boesfs_args_t 	lookup_args;
+	unlink_boesfs_args_t 	unlink_args;
+	read_boesfs_args_t   	read_args;
+	open_boesfs_args_t   	open_args;
+	write_boesfs_args_t  	write_args;
+	mkdir_boesfs_args_t 	mkdir_args;
+	rmdir_boesfs_args_t 	rmdir_args;
+    ...
+} union_args_t;
+```
 
 #### 从VFS对象实现绝对路径解析
 
-[Linux内核中从inode结构得到文件路径名 (terenceli.github.io)](https://terenceli.github.io/技术/2014/08/31/get-the-full-pathname-from-inode#第三节)
+在VFS API的参数采集中，一个难点是采集参数中绝对路径的获取。VFS API的参数通常是VFS对象，如path对象等。要想实现参数采集，首先要对VFS对象进行解析操作从而获取对应的绝对路径。
 
-#### 所有API采集参数的实现
+为了实现绝对路径解析，BoesFS封装了从path对象、file对象、dentry对象获取对应的绝对路径的方法，三种VFS对象对应的解析方法和解析原理如下：
 
-待补充
+- path对象
 
-### Log日志输出实现
+path对象包含了 <mnt, dentry>，mnt为挂载点路径信息，dentry包含相对于挂载点的路径信息。由path对象，内核提供了d_path()的API来获取path对象对应的绝对路径。
 
-[【粉丝问答14】如何在内核中操作某个文件？ - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/359338405)
+这里的path对象，可以是：①BoesFS的path对象、②Basic FS的path对象。
 
-### 终止恶意进程的实现
+| 函数名                             | 描述                                                  | 参数1         | 描述                              | 参数2  | 描述                             | 返回值 | 描述             |
+| ---------------------------------- | ----------------------------------------------------- | ------------- | --------------------------------- | ------ | -------------------------------- | ------ | ---------------- |
+| get_absolute_path_from_path_struct | 从path结构（boesfs 和 bfs均可）中得到对应的绝对路径名 | struct path * | 目标的path结构（boesfs 和 bfs均可 | void * | 一个可用的缓冲区，大小为PATH_MAX | char*  | 得到的绝对路径名 |
+
+```c
+char * get_absolute_path_from_path_struct(struct path * target_path, void *path_buf){
+	...
+	// path对象维护了挂载点路径和相对于挂载点的路径
+	// 通过d_path直接获取绝对路径
+    char * ab_path = d_path(target_path, (char *)path_buf, PATH_MAX);
+	... //略
+    return ab_path;
+}
+
+```
+
+- file对象
+
+file对象会关联一个path对象。内核提供了file_path()的API来获取file对象对应的绝对路径。
+
+这里的file对象，可以是：①BoesFS的file对象、②Basic FS的file对象。
+
+| 函数名                             | 描述                                                  | 参数1         | 描述                                  | 参数2  | 描述                             | 返回值 | 描述             |
+| ---------------------------------- | ----------------------------------------------------- | ------------- | ------------------------------------- | ------ | -------------------------------- | ------ | ---------------- |
+| get_absolute_path_from_file_struct | 从file对象（boesfs 和 bfs均可）得到其对应的绝对路径名 | struct file * | 目标文件file对象（boesfs 和 bfs均可） | void * | 一个可用的缓冲区，大小为PATH_MAX | char*  | 得到的绝对路径名 |
+
+```c
+char * get_absolute_path_from_file_struct(struct file * target_file, void *path_buf){
+	... //略
+	// file对象对应一个path对象
+	// 通过file_path直接获取绝对路径
+	char * ab_path = file_path(target_file, (char *)path_buf, PATH_MAX);
+	... //略
+    return ab_path;
+}
+```
+
+- dentry对象
+
+在dentry对象中，相对于path对象，dentry对象缺失了挂载点mnt信息，仅仅维护了相对于挂载点的相对路径信息。从VFS的dentry对象已经无法获取对应的绝对路径。
+
+在BoesFS中设计中，BoesFS的dentry对象和Basic FS的path对象进行了绑定。通过boesfs_get_lower_path()和boesfs_put_lower_path()可以引用获取和释放BoesFS的dentry对象对应的Basic FS的path对象。再通过上述path对象获取绝对路径的方法，即可完成绝对路径的解析。
+
+这里的dentry对象，只可以是BoesFS的dentry对象。
+
+| 函数名                               | 描述                                         | 参数1           | 描述                           | 参数2  | 描述                             | 返回值 | 描述             |
+| ------------------------------------ | -------------------------------------------- | --------------- | ------------------------------ | ------ | -------------------------------- | ------ | ---------------- |
+| get_absolute_path_from_dentry_struct | 从dentry对象（boesfs）得到其对应的绝对路径名 | struct dentry * | 目标dentry对象（只能是boesfs） | void * | 一个可用的缓冲区，大小为PATH_MAX | char*  | 得到的绝对路径名 |
+
+```c
+char * get_absolute_path_from_dentry_struct(struct dentry * target_boesfs_dentry, void *path_buf){
+	// 主要思路有两个
+	// 1. boesfs dentry -> get lower path
+	... //略 
+	// 获取底层path对象
+	boesfs_get_lower_path(target_boesfs_dentry, &lower_path);
+	// 借助path对象的方法
+	ab_path = get_absolute_path_from_path_struct(&lower_path, path_buf);
+	// 对应做释放，否则会一直引用
+	boesfs_put_lower_path(target_boesfs_dentry, &lower_path);
+	... //略 
+	return ab_path;
+}
+```
+
+注：在Linux设计中，inode对象已经完全缺失了路径信息。BoesFS不考虑从inode对象进行绝对路径的解析操作。
+
+#### API采集参数的实现
+
+参数的采集主要基于VFS API的参数实现，通过参数列表得到采集列表。采集到不同API所需的参数后会封装到统一的boesfs的参数结构体 `boesfs_args`，并通过 `boesfs_run_prog`传递给eBPF字节码进行检查。如果检查不通过，则直接返回，不会执行真正的VFS API逻辑。
+
+以 `read`的参数采集为例，其采集逻辑如下图所示：
+
+```c
+// file.c
+
+static ssize_t boesfs_read(struct file *file, char __user *buf,
+			   size_t count, loff_t *ppos)
+{
+    ...
+
+	// boesfs args
+	struct boesfs_args args;
+	args.op = BOESFS_READ;
+	memcpy(args.elfpath, BOESFS_SB(file->f_inode->i_sb)->elfpath, SINGLE_PATH_MAX);
+	// read args
+	args.args.read_args.len = (int)count;
+	args.args.read_args.offset = (int)*ppos;
+
+	memcpy(args.args.read_args.path, file_path, strlen(file_path) + 1);
+	err = boesfs_run_prog(BOESFS_SB(file->f_inode->i_sb)->prog_pos, &args);
+   
+    ...
+   
+    if (err < 0)
+		return err;
+  
+    ...
+}
+```
+
+### 审计日志输出实现
+
+完整的沙盒应具备审计的功能，包括所有被拒绝文件请求的记录，甚至是所有文件请求的记录。作为一款优秀的沙盒文件系统，BoesFS提供审计日志的可选功能，可以记录所有被拒绝的文件请求，将其输出到审计文件中。管理者可以通过日志来审计每个进程发起的不符合规则的文件请求操作。
+
+BoesFS项目的审计日志在BoesFS-in-Kernel实现。BoesFS-in-Kernel会最先获取到有关文件请求的接受或者拒绝结果，并直接在内核进行写文件操作，能最快速和高效的实现审计日志输出的逻辑。
+
+BoesFS-in-Kernel审计日志的实现逻辑主要如下：
+
+首先，是**日志信息结构体设计**。内核写文件的函数需要封装为线程函数（后面介绍原因），线程函数传入的参数统一为缓冲区指针 `void *`。BoesFS为了方便起见，封装待写入的日志文件路径（保存在每个BoesFS沙盒层的超级块中）和待写入的一条格式化文件请求消息为一个结构体log_info中。然后每次调用内核写文件函数，就将该结构体指针传入即可。
+
+| 成员                       | 描述                           |
+| -------------------------- | ------------------------------ |
+| char message[MESSAGE_MAX]; | 待写入的一条格式化文件请求消息 |
+| char logfile[PATH_MAX]     | 待写入的日志文件路径           |
+
+```c
+// boesfs.h
+/* log struct */
+typedef struct log_info{
+    char message[MESSAGE_MAX];
+	char logfile[PATH_MAX];
+}log_info;
+```
+
+其次，是**内核写文件逻辑的实现**。① 在内核模块进行写文件操作，需要通过内核提供的函数 `filp_open`和 `filp_close`来实现文件的打开和关闭操作，通过vfs函数接口 `vfs_write`来实现文件的写操作。②`vfs_write`参数的地址默认来自用户态，不允许来自内核态。使用set_fs(KERNEL_DS)能将 `vfs_write`参数的地址范围扩大到内核态。
+
+| 函数名   | 描述                     | 参数1      | 描述         | 返回值 | 描述                  |
+| -------- | ------------------------ | ---------- | ------------ | ------ | --------------------- |
+| log_func | 日志记录写文件的线程函数 | void* data | 日志结构信息 | int    | 0表示成功，-1表示失败 |
+
+```c
+int log_func(void * data){
+    struct log_info *log = (struct log_info*)data; 
+	... //略
+    memcpy(message, log->message, strlen(log->message) + 1);
+    memcpy(logfile, log->logfile, strlen(log->logfile) + 1);
+	... //略
+    file = filp_open(logfile, O_RDWR|O_APPEND|O_CREAT,0644);
+	... //略
+    fs_bak = get_fs(); 
+    set_fs(KERNEL_DS);
+
+    pos = file->f_pos;
+    vfs_write(file, message, len, &pos);
+
+    filp_close(file,NULL);
+    set_fs(fs_bak);
+	... //略
+}
+```
+
+然后，是**通过内核线程的方式来写文件**。每次通过开启一个内核线程来往指定文件输出一条日志信息。在实际通过内核模块写文件时，遇到了写阻塞的问题（参考遇到的困难6），这是内核设计上的问题。最终BoesFS采取了开内核线程的方式解决上述问题。
+
+```c
+static struct task_struct *log_write_kthread = NULL;
+
+
+int boesfs_log(struct boesfs_args * args, char * logfile){
+    struct log_info * log;
+    log = (log_info *)kmalloc(sizeof(log_info),GFP_KERNEL);
+	... //略
+    char message[MESSAGE_MAX];
+
+    memset(message, 0, MESSAGE_MAX);
+
+    int ret = args_to_string(args, (char *)message);
+	... //略
+    memcpy(log->message, message, strlen(message) + 1);
+    memcpy(log->logfile, logfile, strlen(logfile) + 1);
+
+    log_write_kthread = kthread_run(log_func, log, "kthread-boesfs-log"); 
+
+    ... //略
+}
+```
+
+最后，是**格式化不同类型的参数为输出信息**的函数。该函数实现的逻辑主要是通过参数的类型来对参数进行处理，得到输出到审计日志中的最终信息。下面以 `BOESFS_READ`类型来举例，根据read类型的参数格式，格式化排列read的采集的所有的参数的值，得到格式化后的输出信息message。
+
+| 函数名         | 描述                                            | 参数1                     | 描述                 | 参数2          | 描述             | 返回值 | 描述                  |
+| -------------- | ----------------------------------------------- | ------------------------- | -------------------- | -------------- | ---------------- | ------ | --------------------- |
+| args_to_string | 输入一个boesfs_args结构体，格式化得到字符串信息 | struct boesfs_args * args | 待格式化的参数结构体 | char * message | 返回的格式化结果 | int    | 0表示成功，-1表示失败 |
+
+```c
+int args_to_string(struct boesfs_args * args, char * message){
+  
+    ... //略
+  
+    switch (type)
+    {
+    case BOESFS_READ:
+        memcpy(&message[pos], "read,", strlen("read,")+1);
+        pos += strlen("read,");
+        len = strlen(args->args.read_args.path) > LOG_PATH_MAX-1 ? LOG_PATH_MAX-1 : strlen(args->args.read_args.path);
+        memcpy(log_path, args->args.read_args.path, len+1);
+        log_path[len] = '\0';
+        sprintf(&message[pos],"%s,",log_path);
+        pos += len+1;
+        sprintf(log_other,"%d,%d",args->args.read_args.len, args->args.read_args.offset);
+        len = strlen(log_other);
+        memcpy(&message[pos], log_other, len);
+        pos += len;
+        message[pos] = '\n';
+        pos += 1;
+        message[pos] = '\0';
+        break;
+   ... //略
+}
+```
+
+### 终止进程的实现
+
+考虑到包括但是不限于如下场景：①某些进程在文件请求受限后，可能会影响其正常逻辑功能，此时需要直接终止该进程。②某些进程是恶意进程，会发生大批量的恶意文件请求操作，当恶意文件请求操作达到一定的上限时，就判定其恶意行为，直接终止进程，避免大批量的“检查”-“拒绝”操作带来的性能开销。
+
+BoesFS提供了终止进程的功能，即允许运行者设置进程文件请求被拒绝次数的上限值。如果该进程文件请求被拒绝次数超过该上限值，那么BoesFS可以直接终止该进程的运行。例如，对于上述的场景1，直接设置上限值为1即可；对于场景2，设置一个合理的上限值，如100等。终止进程的实现能体现BoesFS的灵活的安全审计和控制能力。
+
+具体实现上，BoesFS-Agent在挂载沙盒层的时候，会将运行的子进程的pid和用户设置的上限值传入给BoesFS-in-Kernel。BoesFS-in-Kernel会将该pid和上限值维护在超级块中（见解析Agent传入的数据实现）。此外每个沙盒层还会在超级块维护当前进程文件请求所拒绝的次数。
+
+```c
+struct boesfs_sb_info {
+	...
+	int pid; // 被沙盒的进程pid
+	int kill; // 是否开启终止选项
+	int deny; // 拒绝次数
+	...
+};
+```
+
+考虑到在沙盒环境下，运行的进程可能会创建新的子进程，如果直接采用SIGKILL信号终止pid对应的进程，该进程衍生的子进程还会照样运行，同时会变为孤儿进程，无法达到正确的终止逻辑。
+
+BoesFS的实现方案为：根据超级块维护的子进程pid，使用内核提供的 `__kill_pgrep_info`函数，向pid对应的进程组发送信号。发送的信号为SIGHUP，该信号会终止从pid对应的进程组开始的所有的衍生进程。
+
+每当一个文件请求被拒绝，BoesFS都会检查拒绝次数是否达到上限，如果达到上限，则会执行上述的终止逻辑。
+
+```c
+// kill.c
+int boesfs_kill(pid_t pid){
+
+	...
+
+	info.si_signo = SIGHUP;
+	info.si_errno = 0;
+	info.si_code = SI_KERNEL;
+	info.si_pid = task_tgid_vnr(current);
+	info.si_uid = from_kuid_munged(current_user_ns(), current_uid());
+
+    if(pid>0){
+        read_lock(k_tasklist_lock);
+		ret = k___kill_pgrp_info(SIGHUP, &info, find_vpid(pid));
+	    read_unlock(k_tasklist_lock); 
+        return ret;
+    }
+
+    ...
+}
+```
+
+```c
+// eg: lookup.c
+		...
+  
+        // 记录拒绝次数
+		if(err < 0)
+			BOESFS_SB(file->f_inode->i_sb)->deny += 1;
+  
+		// kill
+		if(err < 0 && BOESFS_SB(dentry->d_sb)->kill!=0){
+			// 比较kill 和 deny并杀死进程
+			if(BOESFS_SB(dentry->d_sb)->deny > BOESFS_SB(dentry->d_sb)->kill)
+				boesfs_kill((pid_t)BOESFS_SB(dentry->d_sb)->pid);
+		}
+		...
+```
 
 ### 修改用户资源限制的实现
 
-在挂载内核模块的时候，需要指定
+S在Linux的设计上，会对进程的使用资源进行限制（resource limit，即rlimit）。rlimit又包括soft limit和hard limit，且满足soft limit <= hard limit。只有特权进程才能提高自身的hard limit值。其他普通进程只能降低hard limit值。
 
-```shell
-sudo insmod boesfs.ko user=xxx,xxx limit=xxx,xxx
-```
+| rlimit类型 | 描述                     |
+| ---------- | ------------------------ |
+| soft limit | 警告设定，超过有警告信息 |
+| hard limit | 严格设定，无法超过该值   |
+
+在这些限制的资源中，锁定内存区域memlock就是其中一项。在eBPF的设计上，eBPF Map和eBPF Prog是一种特殊的文件，需要存放于memlock中，避免被换入和换出。因此在加载字节码的时候需要预先申请到预定大小的memlock，如果申请失败则无法加载字节码。
+
+对于某个用户的所有进程的资源限制，Linux的安全模块允许通过配置文件 `/etc/security/limits.conf`来进行修改。如下面的修改，即允许boes用户的全部进程对于memlock的hard rlimit和soft rlimit的资源限制均为512KB。
 
 ```shell
 # /etc/security/limits.conf
@@ -295,7 +680,86 @@ boes	hard	memlock		512
 boes    soft    memlock     512
 ```
 
+BoesFS提供代理修改上述配置文件的功能。当特权用户在挂载内核模块的时候可以通过类似如下的方式对系列用户的资源限制值进行修改。
 
+```shell
+sudo insmod boesfs.ko user=xxx,xxx limit=xxx,xxx
+# 例如上述例子中，使用如下挂载命令
+sudo insmod boesfs.ko user=xxx,xxx limit=xxx,xxx
+```
+
+BoesFS实现修改用户资源限制的逻辑主要是：
+
+首先，是解析内核模块的参数。通过内核模块传参的方式获取需要修改的用户和对应的资源限制值。
+
+```c
+// main.c
+
+#define USER_MAX 10
+
+/* 内核模块参数 */
+static char *user[USER_MAX] = {"", "", "", "", "", "", "", "", "", ""};
+static int limit[USER_MAX] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static int user_num = 0;
+static int limit_num = 0;
+ 
+/* 传参声明 */
+module_param_array(user , charp , &user_num , S_IRUGO);
+module_param_array(limit , int , &limit_num , S_IRUGO);
+```
+
+其次，是内核写文件方式写配置文件。类似于审计日志的实现，通过内核线程的方式来写配置文件 `/etc/security/limits.conf`。
+
+| 函数名          | 描述                                        | 参数1       | 描述   | 参数2     | 描述                | 返回值 | 描述                 |
+| --------------- | ------------------------------------------- | ----------- | ------ | --------- | ------------------- | ------ | -------------------- |
+| set_user_limits | 内核写资源限制配置文件，修改memlock资源限制 | void * user | 用户名 | int limit | memlock资源限制大小 | int    | 0表示成功,-1表示失败 |
+
+```c
+int set_user_limits(void * user, int limit){
+	...
+
+    if(limit > RLIMIT_MAX)
+        return ERR;
+
+    if((strlen(user) + strlen("hard") + strlen("memlock") + strlen("4096") + 3*strlen("\t") + strlen("\n")) 
+        > LIMIT_INFO_MAX)
+        return ERR;
+
+    info1 = (char *)kmalloc(LIMIT_INFO_MAX,GFP_KERNEL);
+    info2 = (char *)kmalloc(LIMIT_INFO_MAX,GFP_KERNEL);
+
+    sprintf(info1, "%s\thard\tmemlock\t%d\n", user, limit);
+
+    limit_write_kthread1 = kthread_run(write_func, info1, "kthread-boesfs-rlimit1"); 
+
+    sprintf(info2, "%s\tsoft\tmemlock\t%d\n", user, limit);
+
+    limit_write_kthread2 = kthread_run(write_func, info2, "kthread-boesfs-rlimit2"); 
+
+	...
+}
+```
+
+最后，是在模块初始化修改配置文件。在内核模块初始化的时候，如果传入了对应的参数，那么就会修改rlimit配置文件，实现修改用户资源限制的功能。
+
+```c
+// main.c
+static int __init init_boesfs_fs(void)
+{
+    ...
+    /* 修改rlimit配置文件 */
+    if(user_num != limit_num)
+        printk("ERROR: user num != limit num");
+    else if(user_num == limit_num && user_num != 0){
+        for (i=0; i<user_num; i++){
+            set_user_limits(user[i], limit[i]);
+            printk("user=%s, limit=%d\n", user[i], limit[i]);
+        }
+  
+    }
+   ...
+}
+```
 
 ## **3 eBPF Helper**
 
@@ -306,29 +770,41 @@ boes    soft    memlock     512
 
 - **ebpf_helper.h**
   - 对于每一种操作，也即每一种vfs_function，都有自己采集参数的结构体. 对eBPF prog编写者更加友好,避免编写者需要考虑每个位置存放什么参数.
-  - struct boesfs_args即为传递给eBPF prog的struct bpf_context;
-
+    - 由于eBPF的verifier机制，而其中必定会对字节码访问kernel context的范围进行限制与判定，为了方便判定，我们使用union将这些args结构体统一起来
+        - 这样即便越界了struct args，也只会在union的范围内访问到脏数据，而绝对不会对kernel本身造成影响
+  - struct boesfs_args即为传递给eBPF prog的kernel context;
+  - 采集参数结构体
   ```c
-  typedef struct read_boesfs_args{
-      int offset;
-      int cnt;
-      char path[PATH_MAX_SUPP];
-  } read_boesfs_args;
-  ...
-  //  union统一起来. 便于is_valid_access检测内存访问越界.
-  typedef union args{
-      lookup_boesfs_args lookup_args;
-      unlink_boesfs_args unlink_args;
-      read_boesfs_args   read_args;
-      open_boesfs_args   open_args;
-      write_boesfs_args  write_args;
-  } union_args;
-  //  传递给bpf prog的上下文结构体
-  typedef struct boesfs_args{
-      boesfs_op_t op;
-      union_args	args;
-  }boesfs_args;
+    //   BoesFS采集参数表示
+    //  对于每种操作(vfs_function),采集的参数都有一个结构体对应
+    typedef struct read_boesfs_args{
+        char	path[PATH_MAX_SUPP];
+        int		len;
+        int		offset;
+    }read_boesfs_args_t;
+
+      ...
+    //  union统一起来. 便于is_valid_access检测内存访问越界.
+    typedef union args{
+        lookup_boesfs_args lookup_args;
+        unlink_boesfs_args unlink_args;
+        read_boesfs_args   read_args;
+        open_boesfs_args   open_args;
+        write_boesfs_args  write_args;
+        ...
+    } union_args;
   ```
+  - 上下文结构体
+    - 关于dir_tree_root：由于字节码禁止访问全局生命周期的变量，故字节码只能将dir_tree_root初始化后交由沙盒层维护（存于boesfs_info结构体中），然后每次再传进来使用.
+    ```c
+    //  传递给bpf prog的上下文结构体
+    typedef struct boesfs_args {
+        int op;									//  op
+        union_args_t	args;					//  op args
+        struct dir_node *dir_tree_root;			//  dir_tree_root
+        char elfpath[PATH_MAX_SUPP];			//  useless
+    } boesfs_args_t;
+    ```
 
 ### **helper function**
 
@@ -344,30 +820,64 @@ boes    soft    memlock     512
     - 对于新定义的helper function，将定义写在ebpf_helper.c中；
     - 对于kernel中已经存在的helper function，通过LKM Supporter获取函数指针即可.
 - **bpf_boesfs_read_args** : 根据需求，正确的将union_args拷贝到eBPF prog stack上.
-
   - 为避免给eBPF prog的编写带来负担：编写者需要知道哪个位置存放什么参数，再一个一个拷贝参数
   - 由上述知已经对每种vfs定义了一种参数结构体. 这里将对应类型的结构体拷贝到eBPF prog的stack上。然后编写者只需要知道结构体类型，就可以引用各个变量。
-
+  - 相较于初赛新增了类型结构体：lookup2、symlink、getattr、iterate、statfs、create、rename、setattr、llseek、fsync
   ```c
-  //  根据type，将上下文src拷贝到bpf prog的栈上(dst)
-  BPF_CALL_3(bpf_boesfs_read_args, boesfs_op_t, type , void*, dst , void*, src)
-  {
-      int ret = -EINVAL;
-      int sz = sizeof (union_args);
-      void *args = &(((boesfs_args*)src)->args);
-      if(type == BOESFS_OPEN || type == BOESFS_READ || type == BOESFS_WRITE){
-          ret = probe_kernel_read(dst, args , sizeof(read_boesfs_args));
-      } else if(type == BOESFS_LOOKUP) {
-          ret = probe_kernel_read(dst, args , sizeof(lookup_boesfs_args));
-      } else {
-          printk(KERN_INFO "Invalid boesfs_op_t\n");
-      }
-      if(unlikely(ret < 0)){
-          memset(dst,0,sz);
-      }
-      return ret;
-  }
-  static const struct bpf_func_proto bpf_boesfs_read_args_proto = {
+    /**
+    * @brief 根据type，将上下文src拷贝到bpf prog的栈上(dst)
+    * @param type
+    * @param dst
+    * @param src
+    */
+    BPF_CALL_3(bpf_boesfs_read_args, int, type , void * , dst , void * , src)
+    {
+        int ret = -EINVAL;
+        int sz = sizeof (union_args_t);
+        void *args = &(((boesfs_args_t*)src)->args);
+        
+        if(type == BOESFS_READ || type == BOESFS_WRITE){
+            struct read_boesfs_args *p_dst = dst;
+            struct read_boesfs_args *p_src = args;
+            ret = probe_kernel_read(p_dst->path, p_src->path,strlen(p_src->path)+1);
+            if(unlikely(ret < 0))
+                goto err;	
+            ret = probe_kernel_read(&(p_dst->len),&(p_src->len),sizeof(int));
+            if(unlikely(ret < 0))
+                goto err;
+            ret = probe_kernel_read(&(p_dst->offset),&(p_src->offset),sizeof(int));
+            if(unlikely(ret < 0))
+                goto err;
+        } else if(type == BOESFS_LINK || type == BOESFS_SYMLINK) {
+            ...
+        } else if(type == BOESFS_LOOKUP || type == BOESFS_LOOKUP2) {
+            ...
+        } else if(type == BOESFS_MKDIR || type == BOESFS_CREATE) {
+            ...
+        } else if(type == BOESFS_OPEN || type == BOESFS_UNLINK || type == BOESFS_RMDIR 
+                || type == BOESFS_GETATTR || type == BOESFS_ITERATE || type == BOESFS_STATFS) {
+            ...
+        } else if(type == BOESFS_MKNOD) {
+            ...
+        } else if(type == BOESFS_RENAME) {
+            ...
+        } else if(type == BOESFS_SETATTR) {
+            ...
+        } else if(type == BOESFS_LLSEEK) {
+            ...
+        } else if(type == BOESFS_FSYNC) {
+            ...
+        } else {
+            ...
+        }
+
+        return ret;
+
+        err:
+            memset(dst,0,sz);
+            return ret;
+    }
+    static const struct bpf_func_proto bpf_boesfs_read_args_proto = {
       .func		= bpf_boesfs_read_args,
       .gpl_only	= true,
       .ret_type	= RET_INTEGER,      //  function returns integer
@@ -376,46 +886,336 @@ boes    soft    memlock     512
       .arg3_type  = ARG_PTR_TO_CTX,   //  pointer to context
   };
   ```
-- **bpf_boesfs_acl_dfs_path** : ACL模式中 用于在map中查询path及其父目录的规则.
 
-  - 遵循深度优先原则，由深至浅查询父目录
-  - return null : p_map中 无path以及其父目录的 acl规则
-  - return value : p_map中 path的最深父目录的 acl规则
-  - 如果该思路可行，后续可能可以优化?
+- 在初赛的实现中，字节码查询父目录规则时，所采用的实现方式是：重复将path作为key去查询map，一级一级，直到切割为空，确定map（map类型为hash_table）中不存在规则。由于key较大（至少256 bytes），故会将较长时间耗费在分割字符串以及查询map的哈希计算中，因此导致查询父目录规则占据了字节码较长时间。故，我们修改了维护父目录规则的方式，以类似于trie树的形式，维护了一个目录树结构，具体见下文。
+    - 使用起来分为**3个helper function API**.
+        - bpf_boesfs_build_dir_tree : 第一次运行时接收用户填充在map中的信息，构建目录树
+        - bpf_boesfs_destroy_dir_tree : 用户umount时，销毁目录树
+        - bpf_boesfs_acl_dfs_path : 查询目录树，搜索最深父目录
+    - 对于目录树，具有一次插入，多次查询的特点，因此我们只需要在构建时查询一轮dir_map即可；除非发生替换规则（字节码的替换），会需要再次构建，查询dir_map.
 
+
+- **bpf_boesfs_build_dir_tree** : ACL模式中，读取用户进程填充的dir_map信息，进而构建目录树，并记录根节点.
+    - return 0 : 构建成功.
+        - 会将根目录保存在ctx->dir_tree_root中，进而返回给沙盒层的super_block.
+    - return < 0 : 构建失败 -> 返回给上层即mount失败
+        - ctx->dir_tree_root = NULL.
+    ```c
+    /**
+    * @brief : 返回一个指向path的最深父目录的规则policy_t的指针
+    * @param ctx : kernel上下文
+    * @param dir_tree_meta : 对于dir_tree元信息的描述
+    * @param p_dir_map : 用户设置的目录规则
+    **/
+    BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir_tree_meta,void *,p_dir_map)
+    {
+        int ret = 0;
+        if(dir_tree_meta == NULL){
+            ret = -EINVAL;
+            goto err;
+        }
+        struct dir_node * root = init_dir_tree_root();
+        if(root == NULL){
+            ret = -ENOMEM;
+            goto err;
+        }
+
+        //  保存根节点. 稍后由字节码返回给boesfs沙盒层 保存在本prog mount的沙盒层的superblock下.
+        ctx->dir_tree_root = root;
+        //  获取dir enrty数量
+        int dir_entries = dir_tree_meta->args[0];
+        //  build dir tree
+        int i;
+        for(i=0;i<dir_entries;++i){
+            struct dir_entry *d = k_bpf_map_lookup_elem_proto->func((void*)p_dir_map,(void*)(&i),0,0,0);
+            if(unlikely(d == NULL)) {
+                printk("i = %d\n");
+                break;
+            }
+            if(insert_dir_tree(root,d->path,d->rule) != TRUE){
+                ret = -EAGAIN;
+                goto err;
+            }
+        }
+
+    out:
+        return ret;
+    err: 
+        printk(KERN_ERR "insert or init error or invalid argument %d\n",ret);
+        return ret;
+    }
+
+    static const struct bpf_func_proto bpf_boesfs_build_dir_tree_proto = {
+        .func		= bpf_boesfs_build_dir_tree,
+        .gpl_only	= true,
+        .ret_type	= RET_INTEGER,							
+        .arg1_type  = ARG_PTR_TO_CTX,						//  pointer to context	
+        .arg2_type 	= ARG_PTR_TO_MEM,						//  pointer to valid memory (stack, packet, map value).  
+        .arg3_type  = ARG_CONST_MAP_PTR						//  const argument used as pointer to bpf_map
+    };
+    ```
+
+- **bpf_boesfs_destroy_dir_tree** : ACL模式下，当用户umount退出沙盒时，字节码调用该函数来销毁目录树
+    - return 0 : 销毁成功
+    - return < 0 : 销毁失败
+    ```c
+    /**
+    * @brief 销毁dir tree
+    * @param ctx : kernel上下文
+    **/
+    BPF_CALL_1(bpf_boesfs_destroy_dir_tree,struct boesfs_args *, ctx) 
+    {
+        struct dir_node *root = ctx->dir_tree_root;
+        int ret = 0;
+        if(destroy_dir_tree(root) == FALSE){
+            ret = -EINVAL;
+        }
+        return ret;
+    }
+
+    static const struct bpf_func_proto bpf_boesfs_destroy_dir_tree_proto = {
+        .func		= bpf_boesfs_destroy_dir_tree,
+        .gpl_only	= true,
+        .ret_type	= RET_INTEGER,							
+        .arg1_type  = ARG_PTR_TO_CTX,						//  pointer to context	
+    };
+    ```
+
+- **bpf_boesfs_acl_dfs_path** : ACL模式中，用于查询path的最深父目录规则.
+  - 遵循深度优先原则，由深至浅查询父目录.
+  - return 0 : 未发生错误. 继续查看是否查找到规则.
+    - dst = NULL / dst->valid == 0 : 则规则不存在或者无效.
+    - dst != NULL : 查找到规则.
+  - return < 0 : error.
+  - 维护规则的方式：维护一个类似于trie树的目录树结构，具体见下文.
   ```c
-  BPF_CALL_2(bpf_boesfs_acl_dfs_path, void* ,p_map , void *,path)
-  {
-      char back[PATH_MAX_SUPP] = {0};
-      probe_kernel_read(back, path ,sizeof(path));
-      void *t = NULL;
-      //  由深到浅，查询权限
-      //  查询到结果 或者 到 '/' 后停止查询
-      while(back[1] != '\0' && t == NULL)
-      {
-          t = k_bpf_map_lookup_elem_proto->func(p_map,back,0,0,0);
-          skipelem(back);
-      }
-      return t;
-  }
-  
-  static const struct bpf_func_proto bpf_boesfs_dfs_path_proto = {
-      .func		= bpf_boesfs_acl_dfs_path,
-      .gpl_only	= true,
-      .ret_type	= RET_PTR_TO_MAP_VALUE_OR_NULL,     //  returns a pointer to map elem value or NULL
-      .arg1_type  = ARG_CONST_MAP_PTR,                //  const argument used as pointer to bpf_map
-      .arg2_type	= ARG_PTR_TO_MAP_KEY,
-  };
+    /**
+    * @brief 返回一个指向path的最深父目录的规则policy_t的指针
+    * @param ctx : kernel上下文
+    * @param paths : 要搜索的path
+    * @param dst : 获取到的规则. dst = NULL，用户未设置的父目录acl规则
+    * @param constant : user是否不允许path改变. constant = 1 , 则path指向的内容不会被改变 ; constant = 0 , 则path指向的内容会被改变（去除最后一级目录）
+    **/
+    BPF_CALL_4(bpf_boesfs_acl_dfs_path,struct boesfs_args *, ctx,void *,path,struct policy *, dst,int,constant)
+    {
+        int ret = 0;
+        struct dir_node * root = ctx->dir_tree_root;
+        struct dir_node * dfs_parent = NULL;
+        char t_path[PATH_MAX_SUPP] = {0};
+        char *parent = path;
+        
+        //  constant. make a copy of parent path 
+        if (constant) {
+            ret = probe_kernel_read(t_path, path ,strlen(path));
+            parent = t_path;
+            if(ret < 0)
+                goto err;
+        }
+
+        skipelem(parent);
+
+        //  find the depest parent directory
+        dfs_parent = query_dir_tree(root,parent);
+
+        if(dfs_parent == NULL){
+            goto out;
+        } 
+        
+        //  copy rule from kernel mem to ebpf stack
+        ret = probe_kernel_read(dst,&(dfs_parent->rule),sizeof(struct policy));
+
+        if(ret < 0){
+            printk("probe_kernel_read failed ret = %d!\n",ret);
+            goto err;
+        }
+
+    err:
+        printk(KERN_ERR "bpf_boesfs_acl_dfs_path failed ret = %d\n",ret);
+    out:
+        return ret;
+    } 
+
+    static const struct bpf_func_proto bpf_boesfs_acl_dfs_path_proto = {
+        .func		= bpf_boesfs_acl_dfs_path,
+        .gpl_only	= true,
+        .ret_type	= RET_INTEGER,						
+        .arg1_type  = ARG_PTR_TO_CTX,					//  pointer to context	
+        .arg2_type 	= ARG_PTR_TO_MEM,					//  pointer to stack
+        .arg3_type  = ARG_PTR_TO_MEM,					//  pointer to stack
+        .arg4_type  = ARG_ANYTHING						//  int
+    };
   ```
+
+
+### **dir tree**
+
+- 然后下面简要介绍一下具体的dir tree相关的主要结构
+    - dir_node_t : 每个节点
+    - policy_t : 存储的规则
+    - rb_node and rb_root: 红黑树节点 and 根节点. 用于维护同层的关系.
+    ```c
+    //  for kernel
+    typedef struct dir_node{
+        char val[MAX_NODE_SIZE];         //  val后面需要置为'\0'
+        int val_len;                     //  name len.
+        policy_t rule;                   //  rule
+        struct rb_root sub_root;         //  指向子树的根节点 root = RB_ROOT. dir_node 自身并不是子红黑树的根节点，只是有一个子红黑树根节点的指针（入口）; 其实就像定义成C++的map一样，这里是指向map的入口，供该节点进去查找，而非map中的红黑树本身的根节点。这个sub_root就指向子树的rb_node conn. sub root 和 子红黑树保持联系
+        struct rb_node conn;             //  作为父节点的孩子, 与父目录保持连接, 使得父目录可以索引到该节点. conn 与父目录和同级的兄弟保持联系.
+    }dir_node_t;
+
+    //  both for user and kernel
+    typedef struct policy{
+        int valid;                 //  1 : 该节点存储的规则有效 ; 0 : 该节点存储的规则无效.         用户使用的policy_t定义不变.
+        uint32_t allow;            //  allow bitmap
+        uint32_t deny;             //  deny bitmap
+    }policy_t;
+
+    //  dir_tree的实现借助于kernel提供的红黑树接口
+    //  include/linux/rbtree.h
+    struct rb_node{
+        unsigned long  __rb_parent_color;   //  父节点地址 and 本节点颜色   
+        struct rb_node *rb_right;
+        struct rb_node *rb_left;
+    }__attribute__((aligned(sizeof(long))));
+
+    struct rb_root {
+    	struct rb_node *rb_node;
+    };
+    ```
+- **主要结构如图**:
+    ![](../images/BoesFS-in-Kernel/dir_tree.png)
+
+- 再简要介绍一下helper function中调用的dir_tree相关函数. 首先声明，由于不同程序挂起的沙盒层之间的super_block是独立的，因此他们的dir tree也是独立的，故我们的实现不需要考虑data race的情况，也即不需要加锁.
+    - 初始化 init_dir_tree_root : 从slab内存池dir_node_cache中，分配一个dir_node作为根节点并返回.
+        ```c
+        struct dir_node * init_dir_tree_root(void)
+        {
+            dir_tree_root = kmem_cache_alloc(dir_node_cache,GFP_KERNEL);
+            ... init ...
+            return dir_tree_root;
+        }
+        ```
+    - 插入 insert_dir_tree :  在dir tree中插入新目录规则的node. 并再插入的过程中构造不存在的中间节点. 
+        ```c
+        /**
+        * @brief 进行插入. return 0 则代表插入成功
+        * @param dir_tree_root : dir tree root
+        * @param path : 要插入的路径
+        * @param rule : 存储的规则
+        **/
+        int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t rule)
+        {
+            ...
+            while(not end) {
+                ...
+                cur = rb_find(cur,tmp_name,tmp_len);
+                ...
+                bool last = is the target_node we want to insert ? 
+                ...
+                if(not found) {
+                    kmem_cache_alloc(dir_node_cache,GFP_KERNEL);                    //  slab
+                    ... init node according to last ...;
+                    //  insert
+                    rb_insert(parent,node,tmp_len);
+                    cur = node
+                } else {
+                    ... record rules into node ...;
+                }
+            }
+            ...
+            return TRUE;
+        }
+        ```
+    - 查询 query_dir_tree : 返回dir_node; 没有查询到，则返回dir tree root.
+        ```c
+        /**
+        * @brief 返回一个指向path的最深的dir_node的指针
+        * @param dir_tree_root : dir tree root
+        * @param path : 要查询的路径
+        **/
+        struct dir_node *query_dir_tree(struct dir_node* dir_tree_root,const char *path)
+        {
+            ...
+            //  由于rb_find不会查询node节点本身，只会查询其下子节点. 故root作为第一个节点并没有被查询
+            while(tmp_name && (*tmp_name)!='\0')                    //  假设n轮. 
+            {
+                tmp_name = divide_name(tmp_name,&tmp_len);          //  n轮加在一起 最坏遍历256个字符
+                last = cur;                                         //  record the prev node
+                cur = rb_find(cur,tmp_name,tmp_len);                //  复杂度最坏 O(m*logm).
+                tmp_name += tmp_len;
+                ...
+            }
+            ...
+            last = cur;
+            return last;                                         
+        }
+        ```
+    - 销毁 distroy_dir_tree : 由于在每一层都会涉及到红黑树的旋转等操作，故通过dfs删除会引起不必要的麻烦，故通过层序遍历来进行销毁.
+        ```c
+        int destroy_dir_tree(struct dir_node* dir_tree_root)
+        {
+            //  corner case judge
+            ...
+            //  动态申请kfifo
+            kfifo_alloc(&bf.queue,sizeof(struct bkfifo_node)*BF_FIFO_ELEMENT_MAX,GFP_KERNEL);
+            ...
+            //  根节点入队
+            kfifo_in(&bf.queue,&kn_root,sizeof(struct bkfifo_node));
+            //  bfs 销毁dir_tree
+            while(!kfifo_is_empty(&bf.queue))
+            {
+                ...
+                //  取出队头
+                kfifo_out(&bf.queue,&top_bkn,sizeof(struct bkfifo_node));
+                for (...)   //  遍历本层的RBTree
+                {
+                    ...
+                    kfifo_in(&bf.queue,&t_bkn,sizeof(struct bkfifo_node));    
+                }
+                //  释放dir_tree节点
+                kmem_cache_free(dir_node_cache,top_bkn.dn);
+            }
+            //  释放kfifo
+            kfifo_free(&bf.queue);
+            return TRUE;
+        }
+        ```
+    - 关于Red Black Tree的部分，Linux的RBTree已经对速度进行了优化（更好的利用了局部性原理）。并且kernel已经提供了RBTree的旋转和平衡操作。故我们只需要将rb_node结构体嵌入在自己的目录树中。然后借助Kernel提供的接口，编写自己的搜索和插入函数即可。
+        - rb_find : 本质上就是二分搜索. 通过strcnmp进行比较，代码不做赘述.
+            ```c
+            /**
+            * @brief 寻找node的指向的红黑树的名为tmp_name的子节点, 没有则返回NULL. name_len : tmp_name长度. 不包含 '\0'. 
+            * @param dir_tree_root : dir tree root
+            * @param path : 要查询的路径
+            **/
+            static struct dir_node* rb_find(struct dir_node *node,const char *tmp_name,int name_len)
+            ```
+        - rb_insert : 借助kernel提供的rb_link_node和rb_insert_color实现,代码不做赘述.
+            ```c
+            /**
+            * @brief 将data插入node下的子红黑树中. (data->conn 节点 插入到 node->sub_root.rb_bode) . 可以处理node为dummy root 和 node为有效node的情况
+            * @param node : 要成为谁的孩子
+            * @param data : 要插入的node
+            * @param tmp_len : path val长度
+            **/
+            static int rb_insert(struct dir_node *node, struct dir_node *data , int tmp_len)
+            ```
+
+
+- **截取初赛和决赛的对比**，在未开启其他功能（如决赛实现的参数匹配等）下，可以看到花费于搜索查询的时间比例有较为明显的减少. 
+    - 由于字节码中的函数及本身的指令交由bpf虚拟机翻译运行，没有内核符号，故图中观察不到，只能看到调用的helper function
+    - 初赛
+    ![](../images/BoesFS-in-Kernel/chusai.png)
+    - 决赛
+    ![](../images/BoesFS-in-Kernel/juesai.png)
+
 
 ### **verifier of boesfs**
 
 - struct **bpf_verifier_ops boesfs_verifier_ops** :
-
   - 对于每一种eBPF prog类型，都有一个自定义的verifier，自定义的时候至少需要完成以下两种功能
     - get_func_proto ：自定义helper function set 以及 检测参数
     - is_valid_access：自定义部分指令合法性检验（限制对于struct context_bpf的读写）.
-
     ```c
     const struct bpf_verifier_ops boesfs_verifier_ops = {
         .get_func_proto = beosfs_prog_func_proto,
@@ -427,10 +1227,10 @@ boes    soft    memlock     512
 - **beosfs_prog_func_proto** , 作用如下
 
   - 自定义helper function set :
+
     - 当bpf_kern prog经CLANG和LLVM编译成字节码成为bpf_kern.o后，其调用的helper function实际上没有被编译成真正的函数地址，而是一个function id。会在bpf_user进行load_bpf_file时，被core.c中的fixup_bpf_calls()进行修正
     - 依赖于beosfs_prog_func_proto，根据function id 获取正确的helper function
     - core.c : fixup_bpf_calls()
-
     ```c
     static int fixup_bpf_calls(){
         ...
@@ -443,6 +1243,7 @@ boes    soft    memlock     512
     }
     ```
   - 检测参数合法：
+
     - 根据获取到proto，检测eBPF prog调用时使用的参数是否正确
     - kernel/bpf/verifier.c
 
@@ -459,14 +1260,23 @@ boes    soft    memlock     512
         ...
     ```
   - **beosfs_prog_func_proto实现**
+
     ```c
     static const struct bpf_func_proto *
-    beosfs_prog_func_proto(enum bpf_func_id func_id,const struct bpf_prog *prog)
+    boesfs_prog_func_proto(enum bpf_func_id func_id,const struct bpf_prog *prog)
     {
         switch (func_id) {
         case BPF_FUNC_map_lookup_elem:
             return k_bpf_map_lookup_elem_proto;
         // ...
+        case BPF_FUNC_boesfs_args_hash:
+    		return &bpf_boesfs_args_hash_proto;
+        case BPF_FUNC_boesfs_destroy_dir_tree:
+    		return &bpf_boesfs_destroy_dir_tree_proto;
+        case BPF_FUNC_boesfs_build_dir_tree:
+		    return &bpf_boesfs_build_dir_tree_proto;
+        case BPF_FUNC_boesfs_acl_dfs_path:
+    		return &bpf_boesfs_acl_dfs_path_proto;
         case BPF_FUNC_boesfs_read_args:
             return &bpf_boesfs_read_args_proto;
         default:
@@ -476,9 +1286,9 @@ boes    soft    memlock     512
     ```
 - **beosfs_is_valid_access**:
 
-  - verifier of boesfs 限制eBPF prog对于kernel传入的struct bpf_context 的访问行为，防止破坏kernel内存.
-    - 只读,对齐
-    - 访问范围不超过struct boesfs_args
+  - verifier of boesfs 限制eBPF prog对于kernel传入的struct bpf_context 的访问行为，防止破坏或者越界访问kernel内存.
+    - 只读，且对齐访问
+    - 访问范围不超过struct boesfs_args范围
   - 关于更多的eBPF prog合法性检测相关，**补充在eBPF.md**。
   - 简言之，在verifier检测程序合法性时，如果操作的是**PTR_TO_CTX**类型，那么**verifier通过is_valid_access()进行判断操作是否合法**，若is_valid_access不允许则会拒绝该prog
   - kernel中相关代码见下:/kernel/bpf/verifier.c
@@ -685,11 +1495,11 @@ boes    soft    memlock     512
             goto free_prog;
         ...
     }
-    
+
     static int find_prog_type(enum bpf_prog_type type, struct bpf_prog *prog)
     {
         struct bpf_prog_type_list *tl;
-    
+
         list_for_each_entry(tl, &bpf_prog_types, list_node) {
             if (tl->type == type) {
                 prog->aux->ops = tl->ops;
@@ -697,7 +1507,7 @@ boes    soft    memlock     512
                 return 0;
             }
         }
-    
+
         return -EINVAL;
     }
     ```
@@ -712,6 +1522,7 @@ boes    soft    memlock     512
     - 都是因为这个[patch](https://www.mail-archive.com/netdev@vger.kernel.org/msg162502.html)
     - 所以目前如果要在5.x版本注册新的bpf prog type，则必须将boesfs的bpf相关全部放入kernel，无法模块化插入。
   - linux kernel code : 4.1x. syscall.c
+
   ```c
   //  syscall.c
   void bpf_register_prog_type(struct bpf_prog_type_list *tl)
@@ -937,15 +1748,15 @@ sandfs-objs := dentry.o file.o inode.o supporter.o bpf.o main.o super.o lookup.o
 
 取消注册eBPF prog类型。内核原来只有注册eBPF 类型的函数。没有取消注册eBPF 类型的函数。
 
-## 5 附录
+## 5 VFS API分析
 
 ### BoesFS相关的VFS operations原型和调用分析
 
+以下的分析均基于内核源码4.11.12
+
 #### file_operations
 
-待补充：llseek、interate
-
-**read**
+##### read
 
 **原型：**
 
@@ -966,7 +1777,7 @@ ssize_t read(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 
 **相关调用链：**read/pread64系统调用 -> vfs_read -> read
 
-**write**
+##### write
 
 **原型：**
 
@@ -987,7 +1798,7 @@ ssize_t write(struct file *file, const char __user *buf, size_t count, loff_t *p
 
 **相关调用链：**write/pwrite64系统调用 -> vfs_write -> write
 
-**open**
+##### open
 
 **原型：**
 
@@ -1017,11 +1828,242 @@ int generic_file_open(struct inode * inode, struct file * filp)
 }
 ```
 
+##### llseek
+
+**原型：**
+
+```c
+loff_t boesfs_file_llseek(struct file *file, loff_t offset, int whence)
+```
+
+**参数：**
+
+| 参数   | 描述                   |
+| ------ | ---------------------- |
+| file   | 用于定位的文件         |
+| offset | 相对于基地址的偏移     |
+| whence | llseek的偏移基地址类型 |
+
+**作用：**
+
+根据基偏移whence和偏移量offset获取文件file的偏移量并返回
+
+**相关调用链：**
+
+lseek/llseek系统调用 -> vfs_llseek -> llseek
+
+**补充：**
+
+lseek系统调用：
+
+[系统调用之lseek (taodudu.cc)](http://www.taodudu.cc/news/show-1854594.html?action=onClick)
+
+[lseek系统调用 - wsw_seu - 博客园 (cnblogs.com)](https://www.cnblogs.com/wsw-seu/p/8280566.html)
+
+whence类型：
+
+| 类型     | 描述                 |
+| -------- | -------------------- |
+| SEEK_SET | 文件头开始偏移       |
+| SEEK_CUR | 当前指针位置开始偏移 |
+| SEEK_END | 文件尾开始偏移       |
+
+```c
+// 通用的llseek实现
+loff_t generic_file_llseek(struct file *file, loff_t offset, int whence)
+{
+	struct inode *inode = file->f_mapping->host;
+
+	return generic_file_llseek_size(file, offset, whence,
+					inode->i_sb->s_maxbytes,
+					i_size_read(inode));
+}
+
+loff_t
+generic_file_llseek_size(struct file *file, loff_t offset, int whence,
+		loff_t maxsize, loff_t eof)
+{
+	switch (whence) {
+    // case SEEK_SET: 默认直接返回offset，不改变file的pos
+	case SEEK_END:
+		offset += eof; // 不改变file的pos
+		break;
+	case SEEK_CUR: // 改变file的pos
+		if (offset == 0)
+			return file->f_pos;
+  
+		spin_lock(&file->f_lock);
+		offset = vfs_setpos(file, file->f_pos + offset, maxsize);
+		spin_unlock(&file->f_lock);
+		return offset;
+        ... 
+    }
+}
+```
+
+##### iterate
+
+**原型：**
+
+```c
+int boesfs_readdir(struct file *file, struct dir_context *ctx)
+```
+
+**参数：**
+
+| 参数 | 描述                                     |
+| ---- | ---------------------------------------- |
+| file | 待遍历的目录file                         |
+| ctx  | 一个遍历上下文（填充函数，读取到的偏移） |
+
+**作用：**
+
+根据传入的上下文（填充函数，偏移），在待遍历的目录file中读取指定的目录项 `dirent`结构体，并借助填充函数填充到用户的缓冲区中。
+
+**相关调用链：** getdents/getdents64/old_readdir -> iterate_dir -> iterate
+
+**补充：**
+
+有关上下文 `dir_context`结构体：
+
+| 成员  | 描述           |
+| ----- | -------------- |
+| actor | 一个函数指针？ |
+| pos   | 读取的偏移？   |
+
+```c
+struct dir_context;
+typedef int (*filldir_t)(struct dir_context *, const char *, int, loff_t, u64,
+			 unsigned);
+
+struct dir_context {
+	const filldir_t actor;
+	loff_t pos;
+};
+```
+
+有关检索目录项 `dirent`结构体：
+
+| 成员      | 描述         |
+| --------- | ------------ |
+| inode     | inode编号    |
+| rec_len   | 目录项的长度 |
+| name_len  | 文件名的长度 |
+| file_type | 文件类型     |
+| name      | 文件名       |
+
+```c
+// linux统一dirent
+struct linux_dirent {
+	unsigned long	d_ino;
+	unsigned long	d_off;
+	unsigned short	d_reclen;
+	char		d_name[1];
+};
+
+// ext2中目录项
+struct ext2_dir_entry {
+	__le32	inode;			/* Inode number */
+	__le16	rec_len;		/* Directory entry length */
+	__le16	name_len;		/* Name length */
+	char	name[];			/* File name, up to EXT2_NAME_LEN */
+};
+
+// ext2中dirent结构体
+struct ext2_dir_entry_2 {
+	__le32	inode;			/* Inode number */
+	__le16	rec_len;		/* Directory entry length */
+	__u8	name_len;		/* Name length */
+	__u8	file_type;
+	char	name[];			/* File name, up to EXT2_NAME_LEN */
+};
+typedef struct ext2_dir_entry_2 ext2_dirent;
+```
+
+[GETDENTS - Linux手册页-之路教程 (onitroad.com)](https://www.onitroad.com/jc/linux/man-pages/linux/man2/getdents64.2.html)
+
+[信息安全课程15：rootkit(3) - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/62188061)
+
+##### mmap
+
+**原型：**
+
+```c
+int boesfs_mmap(struct file *file, struct vm_area_struct *vma)
+```
+
+**参数：**
+
+| 参数 | 描述                 |
+| ---- | -------------------- |
+| file | 待映射的文件         |
+| vma  | 映射到的连续内存区域 |
+
+**作用：**
+
+文件内存映射
+
+**相关调用链：** mmap_pgoff系统调用 -> vm_mmap_pgoff -> do_mmap_pgoff -> do_mmap -> mmap_region -> call_mmap -> mmap
+
+**补充：**
+
+通用的mmap实现：
+
+```c
+int generic_file_mmap(struct file * file, struct vm_area_struct * vma)
+{
+	struct address_space *mapping = file->f_mapping;
+
+	if (!mapping->a_ops->readpage)
+		return -ENOEXEC;
+	file_accessed(file);
+	vma->vm_ops = &generic_file_vm_ops;
+	return 0;
+}
+```
+
+[【Linux内存管理】细说mmap系统调用 - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/527532465)
+
+[Linux mmap完全剖析 - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/348586130#:~:text=mmap () 系统调用介绍 1 start：指定要映射的内存地址，一般设置为 NULL 让操作系统自动选择合适的内存地址。 2,参数作为开始地址，如果失败不进行修正），其中，MAP_SHARED %2C MAP_PRIVATE必选其一，而 MAP_FIXED 则不推荐使用。 5 fd：表示要映射的文件句柄。 更多项目)
+
+[Linux的mmap 源码分析_mmap源码_jackingzheng的博客-CSDN博客](https://blog.csdn.net/jackingzheng/article/details/111594648)
+
+##### fsync
+
+**原型：**
+
+```c
+int boesfs_fsync(struct file *file, loff_t start, loff_t end, int datasync)
+```
+
+**参数：**
+
+| 参数     | 描述         |
+| -------- | ------------ |
+| file     | 待刷的文件   |
+| start    | 开始界限     |
+| end      | 最大界限     |
+| datasync | 同步数据大小 |
+
+**作用：**
+
+将file从开始（start默认为0）大小为datasync立马写回磁盘
+
+使用相关函数的时候，可以强行刷盘
+
+**相关调用链：**
+
+fsync/fdatasync系统调用 -> do_fsync -> vfs_fsync -> vfs_fsync_range -> call_fsync -> fsync
+
+**补充：**
+
+[Linux命令-fsync_akka_rz的博客-CSDN博客](https://blog.csdn.net/weixin_28906733/article/details/102984873)
+
+[Linux I/O操作fsync后数据就安全了么(fsync、fwrite、fflush、mmap、write barriers详解)_程序员Daddy的博客-CSDN博客](https://blog.csdn.net/hilaryfrank/article/details/112200420)
+
 #### inode_operations
 
-待补充：link、**unlink**、symlink、**mkdir**、**rmdir**、readlink、create、mknod、rename、setaddr、getaddr
-
-**lookup**
+##### lookup
 
 **原型：**
 
@@ -1037,9 +2079,11 @@ struct dentry *lookup(struct inode *dir, struct dentry *dentry, unsigned int fla
 | dentry | 想要查询的条目dentry（带有文件的文件名） |
 | flags  | 查询时传入的标志（可能用来处理异常）     |
 
-**作用：**用于在目录下查询一个inode。根据传入dentry的文件名d_name，在父目录下找到对应的inode。如果找到绑定到dentry。如果没找到就插入NULL。只有目录类型的inode才有此方法。
+**作用：** 用于在目录下查询一个inode。根据传入dentry的文件名d_name，在父目录下找到对应的inode。如果找到绑定到dentry。如果没找到就插入NULL。只有目录类型的inode才有此方法。
 
-**相关调用链：**vfs_path_lookup -> filename_lookup -> path_lookupat -> link_path_walk -> walk_component -> lookup_slow -> lookup
+**相关调用链：** vfs_path_lookup -> filename_lookup -> path_lookupat -> link_path_walk -> walk_component -> lookup_slow -> lookup
+
+**补充：**
 
 其中vfs_path_lookup的原型解释如下：
 
@@ -1103,7 +2147,7 @@ static struct dentry *ext2_lookup(struct inode * dir, struct dentry *dentry, uns
 }
 ```
 
-**unlink**
+##### unlink
 
 **原型：**
 
@@ -1118,11 +2162,11 @@ int unlink(struct inode *dir, struct dentry *dentry)
 | dir    | 想要在哪个父目录删除 |
 | dentry | 想要删除的条目       |
 
-**作用：**在某个父目录的inode下删除某个条目dentry
+**作用：** 在某个父目录的inode下删除某个条目dentry
 
-**相关调用链：**unlink/unlinkat系统调用 -> do_unlinkat -> vfs_unlink -> unlink
+**相关调用链：** unlink/unlinkat系统调用 -> do_unlinkat -> vfs_unlink -> unlink
 
-**mkdir**
+##### mkdir
 
 **原型：**
 
@@ -1138,11 +2182,11 @@ int mkdir(struct inode *dir, struct dentry *dentry, umode_t mode)
 | dentry | 想要创建的目录条目（带有名称） |
 | mode   | 创建的模式                     |
 
-**作用：**创建目录条目dentry对应的inode并绑定，同时将dentry添加到父目录inode中
+**作用：** 创建目录条目dentry对应的inode并绑定，同时将dentry添加到父目录inode中
 
-**相关调用链：**mkdir/mkdirat系统调用 -> vfs_mkdir -> mkdir
+**相关调用链：** mkdir/mkdirat系统调用 -> vfs_mkdir -> mkdir
 
-**rmdir**
+##### rmdir
 
 **原型：**
 
@@ -1157,20 +2201,441 @@ int boesfs_rmdir(struct inode *dir, struct dentry *dentry)
 | dir    | 想要在哪个父目录删除 |
 | dentry | 想要删除的目录条目   |
 
-**作用：**和unlink基本一致，在某个父目录的inode下删除某个目录条目dentry，只是多了dentry是不是目录的判断
+**作用：** 和unlink基本一致，在某个父目录的inode下删除某个目录条目dentry，只是多了dentry是不是目录的判断
 
-**相关调用链：**unlinkat/rmdir系统调用 -> do_rmdir -> vfs_rmdir -> rmdir
+**相关调用链：** unlinkat/rmdir系统调用 -> do_rmdir -> vfs_rmdir -> rmdir
+
+##### mknod
+
+**原型：**
+
+```c
+int boesfs_mknod(struct inode *dir, struct dentry *dentry, umode_t mode, dev_t dev)
+```
+
+**参数：**
+
+| 参数   | 解释                         |
+| ------ | ---------------------------- |
+| dir    | 想要在哪个父目录创建         |
+| dentry | 想要创建的目录条目，带文件名 |
+| mode   | 创建的模式 √                |
+| dev    | 设备类型 √                  |
+
+**作用：**
+
+用于创建特殊设备，为dentry对应的文件名申请一个特殊设备的inode，模式为mode，并将其绑定到父目录dir下，设备号为dev。
+
+输入 `mknod`命令时，实际上会创建设备文件 `/dev/hello`和所对应的 `inode`，以及将主设备号和次设备号形成的设备号保存在 `inode`的 `i_rdev`中
+
+**相关调用链：** mknod系统调用 -> mknodat系统调用 -> vfs_mknod -> mknod
+
+**补充：**
+
+有关 `dev_t`和 `umode_t`
+
+```c
+// include/linux/types.h
+typedef __u32 __kernel_dev_t;
+typedef __kernel_dev_t		dev_t;
+typedef unsigned short		umode_t;
+```
+
+一些inode类型，和特殊设备类型
+
+```c
+// include/uapi/linux/stat.h
+#define S_ISLNK(m)	(((m) & S_IFMT) == S_IFLNK)
+#define S_ISREG(m)	(((m) & S_IFMT) == S_IFREG)
+#define S_ISDIR(m)	(((m) & S_IFMT) == S_IFDIR)
+#define S_ISCHR(m)	(((m) & S_IFMT) == S_IFCHR)
+#define S_ISBLK(m)	(((m) & S_IFMT) == S_IFBLK)
+#define S_ISFIFO(m)	(((m) & S_IFMT) == S_IFIFO)
+#define S_ISSOCK(m)	(((m) & S_IFMT) == S_IFSOCK)
+```
+
+[(41条消息) Linux中mknod命令实现原理以及源码分析_Don&#39;t_Touch_Me的博客-CSDN博客](https://blog.csdn.net/assiduous_me/article/details/124895820)
+
+##### create
+
+**原型：**
+
+```c
+int boesfs_create(struct inode *dir, struct dentry *dentry, umode_t mode, bool want_excl)
+```
+
+**参数：**
+
+| 参数      | 解释                                                     |
+| --------- | -------------------------------------------------------- |
+| dir       | 想要在哪个父目录创建                                     |
+| dentry    | 想要创建的目录条目，带文件名 √                          |
+| mode      | 创建的模式 √                                            |
+| want_excl | 暂时不知道有什么用，ext2、ext4都没用到，内核也都置为true |
+
+**作用：**
+
+用于普通文件。为dentry对应的文件名申请一个inode，模式为mode，并将其绑定到父目录dir下。
+
+**相关调用链：** open/openat系统调用 -> do_sys_open -> do_filp_open -> path_openat -> do_last -> lookup_open -> create
+
+##### rename
+
+**原型：**
+
+```c
+int boesfs_rename(struct inode *old_dir, struct dentry *old_dentry, struct inode *new_dir, struct dentry *new_dentry, unsigned int flags)
+```
+
+**参数：**
+
+| 参数       | 解释                    |
+| ---------- | ----------------------- |
+| old_dir    | 原来节点的父目录的inode |
+| old_dentry | 原来节点的dentry √     |
+| new_dir    | 新节点的父目录的inode   |
+| new_dentry | 新节点的dentry √       |
+| flags      | rename的一些标志位      |
+
+**作用：**
+
+将inode进行更名操作，取消原来绑定的old_dentry，绑定new_dentry；并在old_dir删除old_dentry，在new_dir下添加new_dentry。
+
+**相关调用链：** renameat/rename系统调用 -> renameat2系统调用 -> vfs_rename -> rename
+
+**补充：**
+
+有关flags：
+
+```c
+// include/uapi/linux/fs.h
+
+#define RENAME_NOREPLACE	(1 << 0)	/* Don't overwrite target */
+#define RENAME_EXCHANGE		(1 << 1)	/* Exchange source and dest */
+#define RENAME_WHITEOUT		(1 << 2)	/* Whiteout source */
+```
+
+有关rename的源码分析：
+
+[rename系统调用的实现浅析 - CobbLiu - 博客园 (cnblogs.com)](https://www.cnblogs.com/cobbliu/p/5744078.html)
+
+[rename代码阅读（linux 3.10.104） - 爱码网 (likecs.com)](https://www.likecs.com/show-203618942.html)
+
+##### link
+
+**原型：**
+
+```c
+int boesfs_link(struct dentry *old_dentry, struct inode *dir, struct dentry *new_dentry)
+```
+
+**参数：**
+
+| 参数       | 解释                      |
+| ---------- | ------------------------- |
+| old_dentry | 被硬链接文件的旧dentry √ |
+| dir        | 被硬链接文件的父目录inode |
+| new_dentry | 硬链接文件的dentry √     |
+
+**作用：**
+
+为一个文件（父目录inode是dir，原来的dentry是old_dentry）创建一个硬链接new_dentry。
+
+**相关调用链：** link系统调用 -> linkat系统调用 -> vfs_link -> link
+
+##### symlink
+
+**原型：**
+
+```c
+int boesfs_symlink(struct inode *dir, struct dentry *dentry, const char *symname)
+```
+
+**参数：**
+
+| 参数    | 解释                      |
+| ------- | ------------------------- |
+| dir     | 符号链接文件的父目录inode |
+| dentry  | 符号链接文件的dentry      |
+| symname | 被符号链接文件的路径名    |
+
+**作用：**
+
+为一个文件（路径名为symname）创建一个符号链接new_dentry（父目录inode为dir）。
+
+**相关调用链：** symlink系统调用 -> symlinkat系统调用 -> vfs_symlink -> symlink
+
+##### setattr
+
+**原型：**
+
+```c
+int boesfs_setattr(struct dentry *dentry, struct iattr *ia)
+```
+
+**参数：**
+
+| 参数   | 描述                           |
+| ------ | ------------------------------ |
+| dentry | 要更新元数据的文件对应的dentry |
+| ia     | 要更新的元数据 √ 一些属性     |
+
+**作用：**
+
+为dentry对应的inode更新元数据信息为ia，更新文件属性。
+
+**相关调用链：**
+
+① chmod改变文件权限
+
+chmod系统调用 -> fchmodat系统调用 -> chmod_common -> notify_change -> setattr
+
+fchmod系统调用 -> chmod_common -> notify_change -> setattr
+
+① chown改变文件所属组
+
+chown/lchown系统调用 -> fchownat系统调用 -> chown_common -> notify_change -> setattr
+
+fchown系统调用 -> fchownat系统调用 -> chown_common -> notify_change -> setattr
+
+**补充：**
+
+inode 属性结构体iattr源码定义如下：
+
+```c
+// include/linux/fs.h
+
+/*
+ * This is the Inode Attributes structure, used for notify_change().  It
+ * uses the above definitions as flags, to know which values have changed.
+ * Also, in this manner, a Filesystem can look at only the values it cares
+ * about.  Basically, these are the attributes that the VFS layer can
+ * request to change from the FS layer.
+ *
+ * Derek Atkins <warlord@MIT.EDU> 94-10-20
+ */
+struct iattr {
+	unsigned int	ia_valid;
+	umode_t		ia_mode;
+	kuid_t		ia_uid;
+	kgid_t		ia_gid;
+	loff_t		ia_size;
+	struct timespec	ia_atime;
+	struct timespec	ia_mtime;
+	struct timespec	ia_ctime;
+
+	/*
+	 * Not an attribute, but an auxiliary info for filesystems wanting to
+	 * implement an ftruncate() like method.  NOTE: filesystem should
+	 * check for (ia_valid & ATTR_FILE), and not for (ia_file != NULL).
+	 */
+	struct file	*ia_file;
+};
+```
+
+| 属性                      | 描述                                          |
+| ------------------------- | --------------------------------------------- |
+| unsigned int	ia_valid;    | inode属性是否有效                             |
+| umode_t		ia_mode;         | 文件类型和访问权限                            |
+| kuid_t		ia_uid;           | 文件所属用户的UserID                          |
+| kgid_t		ia_gid;           | 文件所属用户的组GroupID                       |
+| loff_t		ia_size;          | 文件大小                                      |
+| struct timespec	ia_atime; | 最近访问时间                                  |
+| struct timespec	ia_mtime; | 最近数据修改时间                              |
+| struct timespec	ia_ctime; | 最近元数据修改时间（chmod `，`chown等命令） |
+
+[Linux inode 详解 - LinSenGeGe - 博客园 (cnblogs.com)](https://www.cnblogs.com/llife/p/11470668.html)
+
+[(41条消息) 概述sysfs文件系统_sysfs_type_tanglinux的博客-CSDN博客](https://blog.csdn.net/npy_lp/article/details/78933292)
+
+##### getattr
+
+**原型：**
+
+```c
+int boesfs_getattr(const struct path *path, struct kstat *stat, u32 request_mask, unsigned int flags)
+```
+
+**参数：**
+
+| 参数                    | 描述                          |
+| ----------------------- | ----------------------------- |
+| const struct path *path | 所查看属性的文件的path对象 √ |
+| struct kstat *stat      | 用于返回属性的结构体缓冲区    |
+| u32 request_mask        | 用户所需的属性的mask          |
+| unsigned int flags      | 没看出来有什么用              |
+
+**作用：**
+
+返回path对应的文件的文件属性
+
+**相关调用链：**
+
+stat/stat64/newstat系统调用 -> vfs_stat -> vfs_statx -> vfs_getattr -> vfs_getattr_nosec -> getattr
+
+lstat/lstat64/newlstat系统调用 -> vfs_lstat -> vfs_statx -> vfs_getattr -> vfs_getattr_nosec -> getattr
+
+fstat/fstat64/newfstat系统调用 -> vfs_fstat -> vfs_statx_fd -> vfs_getattr -> vfs_getattr_nosec -> getattr
+
+newfstatat系统调用 -> vfs_fstatat -> vfs_statx -> vfs_getattr -> vfs_getattr_nosec -> getattr
+
+statx系统调用 -> vfs_statx -> vfs_getattr -> vfs_getattr_nosec -> getattr
+
+**补充：**
+
+文件属性结构体kstat：
+
+```c
+struct kstat {
+	u32		result_mask;	/* What fields the user got */
+	umode_t		mode;
+	unsigned int	nlink;
+	uint32_t	blksize;	/* Preferred I/O size */
+	u64		attributes;
+	u64		attributes_mask;
+#define KSTAT_ATTR_FS_IOC_FLAGS				\
+	(STATX_ATTR_COMPRESSED |			\
+	 STATX_ATTR_IMMUTABLE |				\
+	 STATX_ATTR_APPEND |				\
+	 STATX_ATTR_NODUMP |				\
+	 STATX_ATTR_ENCRYPTED				\
+	 )/* Attrs corresponding to FS_*_FL flags */
+	u64		ino;
+	dev_t		dev;
+	dev_t		rdev;
+	kuid_t		uid;
+	kgid_t		gid;
+	loff_t		size;
+	struct timespec	atime;
+	struct timespec	mtime;
+	struct timespec	ctime;
+	struct timespec	btime;			/* File creation time */
+	u64		blocks;
+};
+```
+
+在上述描述的inode属性iattr的基础上，还额外包括如下属性：
+
+| 属性                   | 描述                           |
+| ---------------------- | ------------------------------ |
+| u32		result_mask;      | 允许展示哪些属性给用户         |
+| unsigned int	nlink;    | 硬链接的个数                   |
+| uint32_t	blksize;      | 文件系统逻辑块大小             |
+| u64		blocks;           | 所分配的块数                   |
+| dev_t		dev;            | 该文件位于的设备的设备号       |
+| dev_t		rdev;           | 如果是特殊文件，这个标明设备号 |
+| struct timespec	btime; | 文件创建时间                   |
 
 #### dentry_operations
 
-待补充：d_revalidate、d_release
+##### d_revalidate
+
+**原型：**
+
+```c
+int boesfs_d_revalidate(struct dentry *dentry, unsigned int flags)
+```
+
+**参数：**
+
+| 参数   | 描述                       |
+| ------ | -------------------------- |
+| dentry | 想要判断有效性的条目dentry |
+| flags  | 查询时传入的标志           |
+
+**作用：**
+
+判断传入的dentry在dcache中是否有效
+
+采集为检索cache的lookup2
+
+**相关调用链：**
+
+vfs_path_lookup -> filename_lookup -> path_lookupat -> link_path_walk -> lookup_fast/lookup_slow -> d_revalidate -> d_revalidate
+
+和内核函数其他耦合
+
+**补充：**
+
+该函数和其他内核函数耦合较多，不知道进行沙盒拒绝有没有什么问题。
 
 #### super_operations
 
-待补充：statfs、remountfs、put_super、remount_fs、iterate
+##### statfs
+
+**原型：**
+
+```c
+int boesfs_statfs(struct dentry *dentry, struct kstatfs *buf)
+```
+
+**参数：**
+
+| 参数   | 描述                 |
+| ------ | -------------------- |
+| dentry | 文件系统的某个目录项 |
+| buf    | 文件系统的信息       |
+
+**作用：**
+
+通过某个目录项dentry获取对应的文件系统的信息，放在buf中
+
+**相关调用链：**
+
+statfs/statfs64 -> user_statfs -> vfs_statfs -> statfs_by_dentry -> statfs
+
+fstatfs/fstatfs64 -> fd_statfs -> vfs_statfs  -> statfs_by_dentry -> statfs
+
+ustat -> vfs_ustat -> statfs_by_dentry -> statfs
+
+**put_super**
+
+**原型：**
+
+```c
+void boesfs_put_super(struct super_block *sb)
+```
+
+**参数：**
+
+| 参数 | 描述           |
+| ---- | -------------- |
+| sb   | 待释放的超级块 |
+
+**作用：**
+
+VFS释放超级块的函数，例如umount操作时。
+
+**相关调用链：**
+
+umount -> mntput_no_expire -> cleanup_mnt -> deactivate_super -> deactivate_locked_super -> kill_sb -> kill_block_super -> generic_shutdown_super -> put_super
+
+**补充：**
+
+非重点，非沙盒，可能可以提供辅助信息
+
+不放在开发选项中
+
+[mount系统调用(do_new_mount-&gt;do_add_mount) 终- 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/76419740)
 
 ## 6 参考链接
 
 [(40条消息) 浅谈linux - 模块传参_linux中param_arry_不只会拍照的程序猿的博客-CSDN博客](https://blog.csdn.net/rt201314/article/details/116470993)
 
 [Linux驱动之模块参数——学习笔记（6） (dgrt.cn)](https://www.dgrt.cn/a/2575857.html?action=onClick)
+
+[【粉丝问答14】如何在内核中操作某个文件？ - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/359338405)
+
+**mknod与设备管理**
+
+[Linux命令学习手册-mknod - 知乎 (zhihu.com)](https://zhuanlan.zhihu.com/p/105718781)
+
+[Linux mknod命令|极客笔记 (deepinout.com)](https://deepinout.com/linux-cmd/linux-device-management-related-cmd/linux-cmd-mknod.html#:~:text=Linux mknod命令 功能描述 1,b：创建（有缓冲的）块设备文件。 2 c或u：创建（没有缓冲的）字符设备文件。 3 p：创建先进先出（FIFO）设备文件。)
+
+[(41条消息) 小白学linux——主从设备号_笨鸟先走的博客-CSDN博客](https://blog.csdn.net/qq_36413391/article/details/119004626)
+
+**文件IO相关系统调用**
+
+[(41条消息) 【Linux文件系统调用】_6号小兔的博客-CSDN博客](https://blog.csdn.net/weixin_45931756/article/details/123596168)
+
+[(42条消息) 系统调用（四）——文件操作函数_readlink函数_puuy的博客-CSDN博客](https://blog.csdn.net/qq_45855825/article/details/123722467)
