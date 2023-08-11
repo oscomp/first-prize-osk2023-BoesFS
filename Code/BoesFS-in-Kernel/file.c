@@ -494,7 +494,7 @@ static int boesfs_fsync(struct file *file, loff_t start, loff_t end,
 	struct path lower_path;
 	struct dentry *dentry = file->f_path.dentry;
 
-	printk("test : %d\n", datasync);
+	// printk("test : %d\n", datasync);
 
 	/* VFS functions args hook START */
 	void *path_buf = vmalloc(PATH_MAX);

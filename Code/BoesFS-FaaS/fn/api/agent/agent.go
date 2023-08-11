@@ -457,7 +457,7 @@ func boesfsRunFDK(call *call, wg *sync.WaitGroup, respDone <-chan bool) error{
 
 		<- respDone
 		// TODO 这里可以设置延缓几秒再关闭
-		// time.Sleep(60 * time.Second)
+		time.Sleep(60 * time.Second)
 		fdkDown <- 1
 	}
 
@@ -520,16 +520,16 @@ func boesfsExec(ctx context.Context, call *call, cfg *Config) error{
 
 	var err error
 
-	// if sockFile != ""{
-	// 	fmt.Println("\n\n\n\n\n----------- 按道理不用重新生成fdk ------------ \n\n\n\n\n\n")
-	// 	fmt.Println("sockFile:\n", sockFile)
-	// 	// 直接调用 已存在的fdk sock
-	// 	err = boesfsDispatch(ctx, call, cfg, respDone, sockFile)
-	// 	// 如果成功万事大吉
-	// 	if err == nil {
-	// 		return err
-	// 	}
-	// }
+	if sockFile != ""{
+		fmt.Println("\n\n\n\n\n----------- 按道理不用重新生成fdk ------------ \n\n\n\n\n\n")
+		fmt.Println("sockFile:\n", sockFile)
+		// 直接调用 已存在的fdk sock
+		err = boesfsDispatch(ctx, call, cfg, respDone, sockFile)
+		// 如果成功万事大吉
+		if err == nil {
+			return err
+		}
+	}
 
 	// 如果没成功 自己生成一个fdk来跑
 	go boesfsRunFDK(call, &wg, respDone)

@@ -23,7 +23,7 @@
 # Use is subject to license terms.
 #
 
-set $dir=/home/boes/boesfs/Code/test/tmp
+set $dir=/home/boes/Final/boesfs/Code/test/performance_test/tmp
 set $nfiles=10000
 set $meandirwidth=20
 set $filesize=cvar(type=cvar-gamma,parameters=mean:131072;gamma:1.5)
@@ -38,19 +38,24 @@ define process name=filereader,instances=1
   thread name=filereaderthread,memsize=10m,instances=$nthreads
   {
     flowop createfile name=createfile1,filesetname=bigfileset,fd=1
-    flowop writewholefile name=wrtfile1,srcfd=1,fd=1,iosize=$iosize
+    flowop writewholefile name=wrtfile1,filesetname=bigfileset,srcfd=1,fd=1,iosize=$iosize
     flowop closefile name=closefile1,fd=1
-    flowop openfile name=openfile1,filesetname=bigfileset,fd=1
-    flowop appendfilerand name=appendfilerand1,iosize=$meanappendsize,fd=1
-    flowop closefile name=closefile2,fd=1
+
     flowop openfile name=openfile2,filesetname=bigfileset,fd=1
-    flowop readwholefile name=readfile1,fd=1,iosize=$iosize
+    flowop readwholefile name=readfile1,filesetname=bigfileset,fd=1,iosize=$iosize
     flowop closefile name=closefile3,fd=1
-    flowop deletefile name=deletefile1,filesetname=bigfileset
+    
+    flowop openfile name=openfile1,filesetname=bigfileset,fd=1
+    flowop appendfilerand name=appendfilerand1,filesetname=bigfileset,iosize=$meanappendsize,fd=1
+    flowop fsync name=fsyncfile1,fd=1
+    flowop closefile name=closefile2,fd=1
+
     flowop statfile name=statfile1,filesetname=bigfileset
+    flowop listdir name=listdir1,filesetname=bigfileset
+    flowop deletefile name=deletefile1,filesetname=bigfileset
   }
 }
 
-echo  "File-server Version 3.0 personality successfully loaded"
+echo  "BoesFS File Test personality successfully loaded"
 
 run 60

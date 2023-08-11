@@ -327,7 +327,7 @@ static const struct bpf_func_proto bpf_boesfs_destroy_dir_tree_proto = {
 
 BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir_tree_meta,void *,p_dir_map)
 {
-	printk("bpf_boesfs_build_dir_tree start!\n");
+	// printk("bpf_boesfs_build_dir_tree start!\n");
 
 	int ret = 0;
 	if(dir_tree_meta == NULL){
@@ -346,13 +346,13 @@ BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir
 	
 	//  获取dir enrty数量
 	int dir_entries = dir_tree_meta->args[0];
-	printk("dir_entries = %d\n",dir_entries);
+	// printk("dir_entries = %d\n",dir_entries);
 	//  build dir tree
 	int i;
 	for(i=0;i<dir_entries;++i){
 		struct dir_entry *d = k_bpf_map_lookup_elem_proto->func((void*)p_dir_map,(void*)(&i),0,0,0);
 		if(unlikely(d == NULL)) {
-			printk("i = %d\n");
+			printk(KERN_ERR "i = %d\n");
 			break;
 		}
 		// printk("i = %d path %s\n",i,d->path);
@@ -413,7 +413,7 @@ static uint32_t boesfs_hash_string(char * str){
 	uint32_t hash = 1;
 	int len = strlen(str);
 	int i = 0;
-	printk("test: len = %d\n", len);
+	// printk("test: len = %d\n", len);
 	for(i = 0; i < len; i++){
 		hash = hash * (uint32_t)str[i];
 	}
@@ -500,7 +500,7 @@ BPF_CALL_2(bpf_boesfs_args_hash, struct boesfs_args *, ctx, int, mode)
 		{
 			struct read_boesfs_args *args = &((ctx->args).read_args);
 			hash = boesfs_hash_ulong((uint32_t)args->offset);
-			printk("read arg2:%lx",(uint32_t)args->offset);
+			// printk("read arg2:%lx",(uint32_t)args->offset);
 		}
 		else if (op == BOESFS_MKNOD)
 		{
@@ -538,7 +538,7 @@ BPF_CALL_2(bpf_boesfs_args_hash, struct boesfs_args *, ctx, int, mode)
 			hash = 0;
 		}
 	}
-	printk("hash :%lx\n",(uint32_t)hash);
+	// printk("hash :%lx\n",(uint32_t)hash);
 	return hash;
 }
 

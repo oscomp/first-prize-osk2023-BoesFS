@@ -47,6 +47,7 @@ func (e ebpf_context) Close() (err error) {
 	f := os.NewFile(uintptr(e.CtrlFd), "")
 	err = f.Close()
 	if err != nil {
+		println("close ctrl_fd failed", err.Error())
 		return err
 	}
 
@@ -54,6 +55,7 @@ func (e ebpf_context) Close() (err error) {
 		if m != nil {
 			err = m.Close()
 			if err != nil {
+				println("close map failed", err.Error())
 				return err
 			}
 		}
@@ -73,7 +75,7 @@ func LoadProgC(filePath string) (*ebpf_context, error) {
 			logger.Fatal("load bpf failed", zap.String("CErrorString", cErr))
 		}
 	}
-	logger.Info("load bpf success")
+	logger.Info("load bpf success", zap.Int("ctrl_fd", int(ctx.ctrl_fd)))
 	// logger.Debug("fd", zap.Int("ctrl", int(ctx.ctrl_fd)), zap.Int("map", int(ctx.data_fd[0])))
 
 	// Unmarshal value

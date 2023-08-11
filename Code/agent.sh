@@ -1,1 +1,1 @@
-./BoesFS-Agent/boesfs -a -d /home/boes -l -k1000 -v /bin/bash
+./BoesFS-Agent/boesfs -d /home/boes -l -k 1000 -v /bin/bash

@@ -294,7 +294,7 @@ static int boesfs_symlink(struct inode *dir, struct dentry *dentry,
 	char * file_path1 = symname;
 	char * file_path2 = get_absolute_path_from_dentry_struct(dentry, path_buf);
 
-	if(file_path1 == NULL){
+	if(file_path2 == NULL){
 		printk("ERROR: get path from dentry in vfs link error!");
 		return err;
 	}
@@ -464,7 +464,6 @@ static int boesfs_rmdir(struct inode *dir, struct dentry *dentry)
 	args.dir_tree_root = BOESFS_SB(dir->i_sb)->dir_tree_root;
 	
 	err = boesfs_run_prog(BOESFS_SB(dir->i_sb)->prog_pos, &args);
-
 	
 	// 记录拒绝次数
 	if(err < 0)

@@ -41,7 +41,7 @@ def main():
     success = True
     # 对文件进行测试
     files = {
-        "./testCases/temp/wrunlink.txt": 0,
+        "./testCases/temp/wrunlink.txt": genMask(ACCESS_UNLINK),
     }
     for f, mask in files.items():
         success = runCases(Inode(f, mask, True), fileFuncs, logger) and success

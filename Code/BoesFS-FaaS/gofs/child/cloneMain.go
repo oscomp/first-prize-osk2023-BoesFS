@@ -30,7 +30,7 @@ func main() {
 	arg_killNum := flag.Int("k", -1, "threshold to kill the program")
 	arg_reload := flag.Bool("r", false, "reload")
 	arg_model := flag.String("m", "./src/modules/model.txt", "*reload* model file path")
-	arg_policy := flag.String("p", "./src/modules/policy0.txt", "*reload* policy file path")
+	arg_policy := flag.String("p", "./src/modules/policy.txt", "*reload* policy file path")
 	arg_log := flag.String("l", "", "log file path")
 	flag.Parse()
 	args := flag.Args()
@@ -89,10 +89,14 @@ func cloneMain(arg_mountDir string, arg_killNum int, arg_reload bool, arg_model 
 			} else if arg_reload && reloadData != "" {
 				// 父进程通知可以开始reload
 				reload(cmd.Process.Pid, arg_mountDir, args[0], reloadData, arg_model, "/home/boes/gofs/testCases/testData/policy_reload.txt")
-				logger.Info("reload success")
 			}
 		}
 	}()
+
+	// 加载bpf程序并设置map
+	ctx, _ := gofs.LoadProgC(gofs.ParseHome("~/.boesfs/acl/prog/acl_prog.o"))
+	gofs.ReadAclAndSetMapValue(ctx, args[0], arg_model, arg_policy)
+	// defer ctx.Close()
 
 	// 将该用户的根目录挂载点转换为从站挂载点, 即
 	// 其他用户出现的挂载或卸载事件会传播到该用户
@@ -107,10 +111,7 @@ func cloneMain(arg_mountDir string, arg_killNum int, arg_reload bool, arg_model 
 	// 运行目标程序
 	if !mutex.TryLock() {
 		// 如果已经锁住, 就可以直接退了
-		err = syscall.Unmount(arg_mountDir, 0)
-		if err != nil {
-			logger.Fatal("syscall.Unmount", zap.Error(err))
-		}
+		logger.Info("child process canceled")
 		return
 	}
 	// newGoName := "./child/childExec/execWaiter.go"
@@ -168,21 +169,24 @@ func cloneMain(arg_mountDir string, arg_killNum int, arg_reload bool, arg_model 
 	if arg_log == "" {
 		isLog = 0
 	}
-	data := fmt.Sprintf("fd=%d,pid=%d,kill=%d,log=%d,logpath=%s,elfpath=%s", 3, cmd.Process.Pid, arg_killNum, isLog, arg_log, args[0])
+	data := fmt.Sprintf("fd=%d,pid=%d,kill=%d,log=%d,logpath=%s,elfpath=%s", ctx.CtrlFd, cmd.Process.Pid, arg_killNum, isLog, arg_log, args[0])
 	reloadData = fmt.Sprintf("kill=%d,log=%d,logpath=%s,elfpath=%s", arg_killNum, isLog, arg_log, args[0])
-	logger.Debug(data)
+	logger.Info(data)
 	err = syscall.Mount(arg_mountDir, arg_mountDir, "boesfs", syscall.MS_NOSUID|syscall.MS_NODEV, data)
 	if err != nil {
 		logger.Fatal("mount boesfs failed", zap.Error(err))
 	}
+	logger.Info("mount boesfs success")
+	ctx.Close()
 
 	// 向子进程stdin管道写入数据, 解除子进程阻塞
 	io.WriteString(w, "start\n")
 	w.Close()
+	logger.Info("write start to child process")
 
 	err = cmd.Wait()
 	if err != nil {
-		logger.Error("cmd.Wait()", zap.Error(err))
+		logger.Warn("cmd.Wait()", zap.Error(err))
 	}
 
 	// TODO: 如果前面出现问题, 跳转到这个地方, 防止内核模块引用过多
@@ -192,6 +196,7 @@ func cloneMain(arg_mountDir string, arg_killNum int, arg_reload bool, arg_model 
 		logger.Info("lazy unmount", zap.Error(syscall.Unmount(arg_mountDir, syscall.MNT_DETACH)))
 	}
 	logger.Info("cloneMain.go exited")
+	os.Exit(0)
 }
 
 // reload policy
@@ -251,6 +256,7 @@ func reload(pid int, mountDir string, argv0 string, reloadData string, model_pat
 // 用来等待父进程通知, 并启动目标子进程
 // 因为这个时候父进程需要挂载文件系统, 但又需要获取pid
 func cloneChild() {
+	logger := zap.L()
 	// 等待父进程通知可以开始
 	var buffer [16]byte
 	cnt, err := os.Stdin.Read(buffer[:])
@@ -258,7 +264,7 @@ func cloneChild() {
 		println("read failed")
 		os.Exit(1)
 	}
-	println(string(buffer[:]))
+	logger.Info("receive msg", zap.String("msg", string(buffer[:])))
 
 	// 解析参数
 	args := flag.Args()
@@ -269,6 +275,7 @@ func cloneChild() {
 
 	// reset_caps
 	gofs.ResetCaps()
+	logger.Info("reset caps success")
 
 	// 当前文件的工作目录
 	workDir, err := os.Getwd()
@@ -293,6 +300,7 @@ func cloneChild() {
 		// 如果沙盒内需要多次启动子程序，可以考虑将这里的Setpgid放到cloneMain中
 		SysProcAttr: &syscall.SysProcAttr{Setpgid: true, Pgid: os.Getpid()},
 	}
+	logger.Info("start user process", zap.String("cmdPath", cmdPath), zap.Strings("args", args))
 	err = cmd.Run()
 	if err != nil {
 		fmt.Println("err in cmd.Run():", err.Error())

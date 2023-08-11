@@ -8,6 +8,5 @@ p,   /bin/bash ,  /home/boes/rm_dir,rmdir, file , deny
 p,   /bin/bash ,  /home/boes/test1 , write, dir,deny
 p,   /bin/bash ,  /home/boes/test1 , unlink, dir,deny
 p,   /bin/bash ,  /home/boes/test1/C , unlink, dir,deny
-p,   /bin/bash ,  /home/boes , rmdir, dir,deny
 p,   /bin/bash ,  /home/boes/test2 , read, dir,deny
 p,   /bin/bash ,  /home/boes/test2 , lookup, dir,deny

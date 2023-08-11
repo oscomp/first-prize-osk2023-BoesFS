@@ -7,30 +7,66 @@ function make_kernel() {
 
 function make_agent() {
     echo "[INFO]building BoesFS-Agent"
+    work_dir=$HOME"/.boesfs"
+    if [ ! -d "$work_dir" ]; then
+    mkdir $work_dir
+    fi
+    acl_dir=$work_dir"/acl"
+    if [ ! -d "$acl_dir" ]; then
+    mkdir $acl_dir
+    fi
+    prog_dir=$acl_dir"/prog"
+    if [ ! -d "$prog_dir" ]; then
+    mkdir $prog_dir
+    fi
+    model_dir=$acl_dir"/model"
+    if [ ! -d "$model_dir" ]; then
+    mkdir $model_dir
+    fi
+    library_dir=$acl_dir"/library"
+    if [ ! -d "$library_dir" ]; then
+    mkdir $library_dir
+    fi
+    u_dir=$work_dir"/prog"
+    if [ ! -d "$u_dir" ]; then
+    mkdir $u_dir
+    fi
     cd BoesFS-Agent/
+    cp -r acl/model/* $model_dir
+    cp -r acl/library/* $library_dir
     make
+    sudo cp boesfs /usr/local/bin/boesfs
+    sudo chmod +X /usr/local/bin/boesfs
     cd ..
 }
 
 function make_check_module() {
     echo "[INFO]building BoesFS-Check-Module"
-    dir="BoesFS-Agent/acl/prog"
-    if [ ! -d "$dir" ]; then
-    mkdir $dir
+    work_dir=$HOME"/.boesfs"
+    if [ ! -d "$work_dir" ]; then
+    mkdir $work_dir
     fi
-    cp -r BoesFS-Check-Module/acl/* BoesFS-Agent/acl/prog/
-    cd BoesFS-Agent/acl/prog/
+    acl_dir=$work_dir"/acl"
+    if [ ! -d "$acl_dir" ]; then
+    mkdir $acl_dir
+    fi
+    prog_dir=$acl_dir"/prog"
+    if [ ! -d "$prog_dir" ]; then
+    mkdir $prog_dir
+    fi
+    cp -r BoesFS-Check-Module/acl/* $prog_dir
+    cd $prog_dir
     LLC=llc CLANG=clang make
     cd -
-    dir="BoesFS-Agent/prog"
-    if [ ! -d "$dir" ]; then
-    mkdir $dir
+    u_dir=$work_dir"/prog"
+    if [ ! -d "$u_dir" ]; then
+    mkdir $u_dir
     fi
-    cp -r BoesFS-Check-Module/acl/bpf_helpers.h BoesFS-Agent/prog/
-    cp -r BoesFS-Check-Module/acl/ebpf_helper.h BoesFS-Agent/prog/
-    cp -r BoesFS-Check-Module/test-prog/* BoesFS-Agent/prog/
-    cd -
-    LLC=llc CLANG=clang make
+    cp -r BoesFS-Check-Module/acl/*.h $u_dir
+    cp -r BoesFS-Check-Module/api/* $u_dir
+    cd $u_dir
+    # LLC=llc CLANG=clang make
+    # cp api_prog.o user_prog.o
     cd -
 }
 
@@ -51,3 +87,5 @@ then
 fi
 
 
+
+ 

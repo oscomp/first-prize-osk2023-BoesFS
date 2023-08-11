@@ -761,6 +761,34 @@ static int __init init_boesfs_fs(void)
 }
 ```
 
+在卸载模块时，会删除之前添加的memlock限制
+```c
+static void __exit exit_boesfs_fs(void)
+{
+    ...
+	reset_user_limits();
+	...
+    pr_info("Completed boesfs module unload\n");
+}
+
+
+/**
+ * @brief 重置boesfs添加的memlock限制
+ * 
+ * @return int 0表示成功,-1表示失败
+ */
+int reset_user_limits(void){
+    printk("reset!\n");
+    limit_trunc_kthread = kthread_run(trunc_func, NULL,"kthread-boesfs-rlimit3"); 
+    if (!limit_trunc_kthread) {
+		printk("limit_trunc_kthread fail");
+		return ERR;
+	}
+    return 0;
+}
+```
+
+
 ## **3 eBPF Helper**
 
 - 架构图

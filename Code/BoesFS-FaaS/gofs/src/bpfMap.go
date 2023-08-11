@@ -35,6 +35,7 @@ func ReadAclAndSetMapValue(ctx *ebpf_context, argv0 string, modelPath string, po
 
 	// TODO: 可以把前面解析model的部分拆开, 不然变量太多, 可能会互相影响, 看的也不舒服
 	// 打开model和policy定义文件
+	logger.Info("path", zap.String("model", ParseHome(modelPath)), zap.String("policy", ParseHome(policyPath)))
 	model, err := OpenAndReadAllContent(modelPath)
 	if err != nil {
 		logger.Fatal("OpenAndReadAllContent", zap.String("modelPath", modelPath), zap.Error(err))
@@ -116,11 +117,10 @@ func ReadAclAndSetMapValue(ctx *ebpf_context, argv0 string, modelPath string, po
 			match_result |= 1 << i
 		}
 	}
-	logger.Info("match", zap.Int("match_result", match_result))
 
 	// 对一些特定的match选项进行处理
 	// rabc
-	re = regexp.MustCompile(`g(r.sub\s*,\s*p.sub)`)
+	re = regexp.MustCompile(`g\(r\.sub\s*,\s*p\.sub\)`)
 	if re.MatchString(value) {
 		// sub和rabc sub冲突
 		if match_result&1 != 0 {
@@ -156,6 +156,7 @@ func ReadAclAndSetMapValue(ctx *ebpf_context, argv0 string, modelPath string, po
 		is_rbac_sub = false
 		logger.Warn("rabc: set role_definition but no a(r.act,p.act;r.args,p.args)")
 	}
+	logger.Info("match", zap.Int("match_result", match_result))
 
 	matchers := C.line_t{}
 	switch match_result {
@@ -243,7 +244,7 @@ func ReadAclAndSetMapValue(ctx *ebpf_context, argv0 string, modelPath string, po
 	re = regexp.MustCompile(reString)
 	matches := re.FindAllStringSubmatch(policy, -1)
 	if matches == nil {
-		logger.Fatal("re.FindAllStringSubmatch(policy, -1)")
+		logger.Fatal("re.FindAllStringSubmatch(policy, -1)", zap.String("reString", reString))
 	}
 
 	dirCnt := 0 // 已识别的dir规则的数量, 用于确定dir map的index

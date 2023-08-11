@@ -254,7 +254,7 @@ static int matcher_sub_obj(boesfs_op_t op, char *obj_name, policy_effect_t effec
 	policy_t *p = bpf_map_lookup_elem(&file_map, (void *)obj_name);
 	if (p != NULL)
 	{
-		//  DBG("%s found in file map\n", obj_name);
+		 DBG("%s found in file map\n", obj_name);
 		//  result_hit
 		return effect_model == EFFECT_DENY ? -1 : 0;
 	}
@@ -273,12 +273,12 @@ static int matcher_sub_obj(boesfs_op_t op, char *obj_name, policy_effect_t effec
 		
 		if (rule.valid != 1)
 		{
-			// DBG("%s not found in dir map\n", obj_name);
+			DBG("%s not found in dir map\n", obj_name);
 			return result_missed(effect_model);
 		}
 		else
 		{
-			//  DBG("%s found in dir map\n", obj_name);
+			 DBG("%s found in dir map\n", obj_name);
 			//  result hit
 			return effect_model == EFFECT_DENY ? -1 : 0;
 		}
@@ -393,7 +393,6 @@ err:
 
 int SEC("boesfs") boesfs_handler(struct boesfs_args *ctx)
 {
-
 	int op = ctx->op;
 	if(op == BOESFS_INIT) {
 		return init_dir_tree(ctx);

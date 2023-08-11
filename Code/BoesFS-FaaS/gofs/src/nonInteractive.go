@@ -15,7 +15,6 @@ import (
 
 func NonInteract(interrupt_c chan int, arg_mountDir string, arg_userProg string, arg_killNum int, arg_reload bool, arg_model string, arg_policy string, arg_log string, args []string) {
 	InitLogger("")
-	defer close(interrupt_c)
 	logger := zap.L()
 	// 接收父进程的通知, 中断运行的程序
 	mutex := sync.Mutex{}
@@ -48,25 +47,14 @@ func NonInteract(interrupt_c chan int, arg_mountDir string, arg_userProg string,
 	)
 
 	// 判断是user还是ACL模式, 获取bpf程序路径
-	var bpfProg string
-	if arg_userProg == "" {
-		logger.Info("ACL mode")
-		bpfProg = "~/.boesfs/acl/prog/acl_prog.o"
-	} else {
-		logger.Info("User mode")
-		bpfProg = arg_userProg
-	}
-
-	// 加载bpf程序并设置map
-	ctx, _ := LoadProgC(ParseHome(bpfProg))
-	defer ctx.Close()
-	if arg_userProg == "" {
-		// ACL mode
-		ReadAclAndSetMapValue(ctx, args[0], arg_model, arg_policy)
-	} else {
-		// User mode
-		SetMapValue(ctx.maps[0])
-	}
+	// var bpfProg string
+	// if arg_userProg == "" {
+	// 	logger.Info("ACL mode")
+	// 	bpfProg = "~/.boesfs/acl/prog/acl_prog.o"
+	// } else {
+	// 	logger.Info("User mode")
+	// 	bpfProg = arg_userProg
+	// }
 
 	// clone子程序
 	cloneArgs := []string{"-d", arg_mountDir, "-k", strconv.Itoa(arg_killNum), "-m", arg_model, "-p", arg_policy, "-l", arg_log}
@@ -80,7 +68,7 @@ func NonInteract(interrupt_c chan int, arg_mountDir string, arg_userProg string,
 		return
 	}
 	var cmd *exec.Cmd
-	cmd, childPipe, _ = Clone(ParseHome("~/.boesfs/boesfs1"), ctx.CtrlFd, append(cloneArgs, args...))
+	cmd, childPipe, _ = Clone(ParseHome("~/.boesfs/boesfs1"), 1, append(cloneArgs, args...))
 	mutex.Unlock()
 
 	err := cmd.Start()

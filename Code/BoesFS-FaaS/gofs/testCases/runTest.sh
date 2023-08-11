@@ -52,4 +52,10 @@ elif [ $1 == '-r' ]; then
 elif [ $1 == '-a' ]; then
     # args
     go run main.go -d ${MNT_DIR} -k 1000 -m ${MODULE_DIR}/model_args.txt -p ${MODULE_DIR}/policy_args.txt ${PYTHON} ${TEST_PWD}/argTest.py
+elif [ $1 == '-g' ]; then
+    # rabc
+    go run main.go -d ${MNT_DIR} -k 1000 -m ${MODULE_DIR}/model_rabc.txt -p ${MODULE_DIR}/policy_rabc.txt ${PYTHON} ${TEST_PWD}/rabcTest.py
+elif [ $1 == '-ra' ]; then
+    # rabc_args
+    go run main.go -d ${MNT_DIR} -k 1000 -m ${MODULE_DIR}/model_rabc_args.txt -p ${MODULE_DIR}/policy_rabc_args.txt ${PYTHON} ${TEST_PWD}/argRaTest.py
 fi

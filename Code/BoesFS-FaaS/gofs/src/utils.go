@@ -73,7 +73,7 @@ func InitLogger(logPath string) {
 	defer logger.Sync()        // 直接输出而不是放进缓冲区, 发行版可以去除
 	zap.ReplaceGlobals(logger) // 设置全局日志, 以后可以通过zap.L()获取全局日志
 	// logger.Error("==============================手动分割===============================================")
-	logger.Error("InitLogger", zap.String("logPath", logPath))
+	logger.Info("InitLogger", zap.String("logPath", logPath))
 }
 
 // 负责日志写入的位置

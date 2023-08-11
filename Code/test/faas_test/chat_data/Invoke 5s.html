@@ -1,0 +1,97 @@
+<!--
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAktAG7ADWesArAM40mwC-AGj5hgwHJBBFUGUmABOEAOZK882gEMKEHnyF98q6ABNpfTMY1gNRANo0AZtBqDYNAEbA8XBzwC6esKySoqmxLKY-A7UbgDMAKQu5rCKSgAWMTQALIlBpLCeYKIAtrQJSRGwAMYw1hDQADIa7ng4RAoArniBImI4nhRmlQ54Vh3yhOH5mFwajHgAglx0xRqq0vzJm7L6shQL2lxD-WAAniCTNFVWeErA8qcV-Z4dJhoPAOIaUrAOGjhcPB5UiWax2GgARhcbgATNCaLF4Vl4Rx4QA2eEAdnhAA54QBOeEQgAMND8wMw0A0xUugHMjQAyEYBCa0ADqZPUhUmkNYDXSAwWhVPDQcjyXg7YGnA46Y5yc6XRj_LpsynUun0wBvpoAX1NFmF2MzUEG8dmSMmmsA5lycSplF1oOHqeCtFisNlgtmJADpMbFMa4PcTYmjfe7_TCg_6fbA_bEsmGA7HA5Hg3HE8SsqGU9HyVsKVNpubaJ5vL5HVhZbb7SXQS63cH8Qm_RCIWGIbFm02UyS283id3m-mGzCs5VtpgAmh-ABuIA
+	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN" style="height: 100%">
+<head>
+  <meta charset="utf-8">
+</head>
+<body style="height: 100%; margin: 0">
+  <div id="container" style="height: 100%"></div>
+
+  
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <!-- Uncomment this line if you want to dataTool extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/extension/dataTool.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to use gl extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts-gl@2/dist/echarts-gl.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to echarts-stat extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts-stat@latest/dist/ecStat.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to use map
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/js/china.js"></script>
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
+  -->
+  <!-- Uncomment these two lines if you want to use bmap extension
+  <script type="text/javascript" src="https://api.map.baidu.com/api?v=3.0&ak=YOUR_API_KEY"></script>
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/extension/bmap.min.js"></script>
+  -->
+
+  <script type="text/javascript">
+    var dom = document.getElementById('container');
+    var myChart = echarts.init(dom, null, {
+      renderer: 'canvas',
+      useDirtyRect: false
+    });
+    var app = {};
+    
+    var option;
+
+    option = {
+  title: {
+    text: 'Invoke 5s'
+  },
+  tooltip: {
+    trigger: 'axis'
+  },
+  legend: {
+    data: ['fn', 'boesfs']
+  },
+  grid: {
+    left: '3%',
+    right: '4%',
+    bottom: '3%',
+    containLabel: true
+  },
+  toolbox: {
+    feature: {
+      saveAsImage: {}
+    }
+  },
+  xAxis: {
+    type: 'category',
+    boundaryGap: false,
+    data: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+    name: '执行次数',
+    nameLocation: 'center',
+    nameGap: '20'
+  },
+  yAxis: {
+    type: 'value',
+    name: '执行时间'
+  },
+  series: [
+    {
+      name: 'fn',
+      type: 'line',
+      data: [0.737, 0.036, 0.032, 0.037, 0.034, 0.036, 0.036, 0.036, 0.042, 0.034],
+    },
+    {
+      name: 'boesfs',
+      type: 'line',
+      data: [0.096, 0.011, 0.013, 0.011, 0.010, 0.011, 0.010, 0.010, 0.012, 0.012],
+    }
+  ]
+};
+
+    if (option && typeof option === 'object') {
+      myChart.setOption(option);
+    }
+
+    window.addEventListener('resize', myChart.resize);
+  </script>
+</body>
+</html>
