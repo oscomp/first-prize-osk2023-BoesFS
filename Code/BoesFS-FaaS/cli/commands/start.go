@@ -92,7 +92,7 @@
 	 // TODO: 完善BoesFS沙盒运行fnserver
 	 // args := []string{""}
 	 // cmd := exec.Command("boesfs", args...)
-	 cmd := exec.Command("fnserver")
+	 cmd := exec.Command("boesserver")
 	 cmd.Stdout = os.Stdout
 	 cmd.Stderr = os.Stderr
 	 cmd.Env = os.Environ()

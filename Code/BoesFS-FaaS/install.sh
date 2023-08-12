@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # install fnserver
-cd fn && make build && sudo cp fnserver /usr/local/bin/fnserver && sudo chmod +x /usr/local/bin/fnserver &&
+cd fn && make build && sudo cp fnserver /usr/local/bin/boesserver && sudo chmod +x /usr/local/bin/boesserver &&
 cd - &&
 # install fn
-cd cli && make build && sudo cp fn /usr/local/bin/fn && sudo chmod +x /usr/local/bin/fn &&
+cd cli && make build && sudo cp fn /usr/local/bin/boes && sudo chmod +x /usr/local/bin/boes &&
 # install boesfs
 cd - &&
 cd gofs && make build && 

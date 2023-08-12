@@ -1,0 +1,135 @@
+<!--
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=scatter-simple&code=MYewdgzgLgBAZhGBeGBtA5GAhlAlgNwFMAKAUQA0AVAFgEp0AaGdAIREIgDEBldAXQDcAKCEgADnnDIYAbyEwYAIwBOAVwgALAFyyAvg3kw8UADaEdchQrNwoWgETBCYKIWX2DVo4QAed5gAyuGCqPjAA1m5ghCYw1AB0AIwAHPEADDAAtliRRsEAnqBgcLgA5sSgmWK4Jji44LR5mYRGOc4wAO64UBowFDQwWGAAJjBsHDyMhgoQqoqufjr2rtDwIMowiRl4zRD2hvqGZqXOwxbTMMM4WDoY2HhEZFR0jMzjXLx8nlY2_uhOLjcUy8ihAUCgIEyOi2B2-PgAgj5cBBbhdLF4jPkxOZmMAcIRSut8sCMVcoDd4BBvl4IGITN0gtFzhirJoQB0dHAsCYIIQLgpdBdBQovoZ8ojkaivOivFAsTj0PhuapCCSvJlgjoAKzUqzZHzQtK6hRYJEQAJYRQxZkstbKbLgtw6dAyJUmFW6GAQdD8mCHFm0-lQRk4mUYtkcoxqPks4VWOOimZuXAcKVWMMKbDNBz3Agkfp0Dy-iD5TKgkzcXAALxxACYjcXS-XnVBlLghqUzGqrGSKahfQpUEbUgBOADsidtQ4YY_iyS1k5Z09nAGYJ8arMv4rXFxityuFxvB0bZ9RqLuvNPUolz0e0Cf4ivEhfNw_kskX8eGAA2R-330vtkyjhAACiAwT-BmPbXGmtqyJi2LOlgRDKFgJyvFmCrwihaGqn6A4wHwvr-hicqIcwEB4o6yg-l4-gwGivqYQ47w8EWAZNiAFbVjiKQbr2sF7okDAjo-O53qgwmpFq36fmgwmziOh4EZJM7xGO4kqQpc6yRJ2nJCucmqakY7rlpanUIZekMKkta6eZv7JP-LKAVgwFgRBNosgJaAEQoMgIQqyFuLhGFYNmzDYSF6H4XBRGxhuZEKpROCuDRQqGERugCEAA
+	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN" style="height: 100%">
+<head>
+  <meta charset="utf-8">
+</head>
+<body style="height: 100%; margin: 0">
+  <div id="container" style="height: 100%"></div>
+
+  
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <!-- Uncomment this line if you want to dataTool extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/extension/dataTool.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to use gl extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts-gl@2/dist/echarts-gl.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to echarts-stat extension
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts-stat@latest/dist/ecStat.min.js"></script>
+  -->
+  <!-- Uncomment this line if you want to use map
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/js/china.js"></script>
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
+  -->
+  <!-- Uncomment these two lines if you want to use bmap extension
+  <script type="text/javascript" src="https://api.map.baidu.com/api?v=3.0&ak=YOUR_API_KEY"></script>
+  <script type="text/javascript" src="https://fastly.jsdelivr.net/npm/echarts@5.4.3/dist/extension/bmap.min.js"></script>
+  -->
+
+  <script type="text/javascript">
+    var dom = document.getElementById('container');
+    var myChart = echarts.init(dom, null, {
+      renderer: 'canvas',
+      useDirtyRect: false
+    });
+    var app = {};
+    
+    var option;
+
+    const fs = ['native(EXT4)', 'BoesFS'];
+
+option = {
+  brush: {},
+  title: {
+    left:"center",
+    text: 'Linux kernel 4.18.0 make tinyconfig(compilation) time taken with EXT4 and BoesFS',
+    subtext: "test for 10 times"
+  },
+  legend: {
+    data: ['native(EXT4)', 'BoesFS'],
+    left: 'center',
+    bottom: 10
+  },
+  xAxis: [
+    {
+      type: 'category',
+      data: fs,
+      splitLine: {
+        show: false
+      }
+    }
+  ],
+  yAxis: [
+    {
+      type: 'value',
+      min: 5,
+      max: 10,
+      axisLabel: {
+        formatter: '{value} s'
+      },
+      splitLine: {
+        show: true
+      }
+    }
+  ],
+  series: [
+    {
+      name:"native(EXT4)",
+      symbolSize: 20,
+      symbol: 'triangle',
+      data: [
+        [0,8.97],
+        [0,7.85],
+        [0,7.37],
+        [0,7.2],
+        [0,7.35],
+        [0,7.44],
+        [0,8.14],
+        [0,7.31],
+        [0,7.88],
+        [0,6.34],
+      ],
+      markPoint: {
+        data: [
+          { type: 'average', name: 'Average' }
+        ]
+      },
+      type: 'scatter'
+    }, 
+    {
+      name:"BoesFS",
+      symbolSize: 18,
+      data: [
+        [1,9.32],
+        [1,8.56],
+        [1,7.95],
+        [1,7.72],
+        [1,7.86],
+        [1,7.83],
+        [1,8.77],
+        [1,7.43],
+        [1,8.26],
+        [1,6.84],
+      ],
+      markPoint: {
+        data: [
+          { type: 'average', name: 'Average' }
+        ]
+      },
+      type: 'scatter'
+    }
+  ]
+};
+
+    if (option && typeof option === 'object') {
+      myChart.setOption(option);
+    }
+
+    window.addEventListener('resize', myChart.resize);
+  </script>
+</body>
+</html>
