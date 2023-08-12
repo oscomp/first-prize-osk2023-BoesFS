@@ -27,78 +27,42 @@
 
 filebench是一个用于文件系统测试的工具集，能够通过WML（工作负载模型语言）来生成各种场景的工作负载，具有使用灵活、设置简单、场景丰富、自定义模型、支持多线程等诸多优点。BoesFS项目的性能测试的其中一种方式是采用filebench，对比boesfs环境和native环境下的性能差异。
 
-### 测试
+### 测试方法
 
-- 脚本1 : Code/test/performance_test/workloads/fileserver1.f
+在性能指标的选择上，我们考虑如下三个性能测试指标：
 
-| 模型指标         | 具体参数                                               |
-| ---------------- | ------------------------------------------------------ |
-| 测试目录         | /home/boes/Final/boesfs/Code/test/performance_test/                        |
-| 文件总数         | 10000                                                  |
-| 目录宽度         | 20                                                     |
-| 单个文件大小均值(变量遵循伽玛分布) | 131072B                                                |
-| IO总线程数       | 50                                                     |
-| 线程流操作集     | create、open、write、append、read、close、delete、stat、fsync、listdir |
-| mode       | run 60s                                                    |
+| 性能指标                | 选择原因                                                     |
+| ----------------------- | ------------------------------------------------------------ |
+| 每秒流操作数（ops/s）   | 流操作执行速度体现文件系统请求和处理文件请求的能力           |
+| IO总带宽（mb/s）        | IO总带宽体现文件系统和底层设备交互和文件系统请求处理上的能力 |
+| 流操作响应时间（ms/op） | 流操作响应时间体现文件系统响应文件请求的能力                 |
 
-- 该工作负载会在项目的/home/boes/Final/boesfs/Code/test/performance_test/下生成一个大文件集tmp用于性能测试，文件总数是10000，该大文件集的目录宽度设置为20，平均每个文件的大小均值是131072Byte（遵循伽马分布）。发起IO请求的模拟线程为50个，均执行相同的文件操作流，运行60s。该工作负载会模拟一个文件服务器的实际大批量工作请求，每个IO线程会完成如下文件IO操作：
-    - 在测试目录中创建文件，写该文件，然后关闭该文件。
-    - 打开文件，读取整个文件，然后关闭该文件。
-    - 打开文件，追加文件内容，然后关闭该文件。
-    - 获取所有文件状态
-    - 列出目录下所有文件
-    - 删除所有文件
+在测试模型的设计上，编写了三个WML模型：
 
+- WML模型1 : Code/test/performance_test/workloads/fileserver1.f
 
-- 我们分别在native和boesfs环境下，根据根据上述测试模型和测试方法测了10组数据，结果如下表
-    - native环境下的平均每秒流操作数是37595.5051 ops/s，IO总带宽是775.55mb/s，平均IO耗时是5.69ms/op。
-    - boesfs环境下的平均每秒流操作数是35711.3798 ops/s，IO总带宽是736.74mb/s，平均IO耗时是6.00ms/op。
-    
-    |I/O Summary|	native|	boesfs|	compare|
-    | --------- |   ----- | ----- | ------ |
-    |平均IO耗时(ms/ops)	 |5.69	|6	|5.48%|
-    |平均带宽(mb/s)	| 775.55|	736.74|	5.01%|
-    |平均操作频率 (ops/s) | 37595.5051 | 35711.3798 | 5.01%
-    - 下面展示各个指标测试10次后的数据分析图：其中柱状图用于观察平均值，散点图用于观察波动情况。其中，散点图中，直径较大的点为均值点.
-    - 平均IO耗时
-        - 柱状图：可以看到native平均耗时为5.69ms/ops,boesfs为6ms/ops
-        ![](../images/BoesFS性能测试/total-ms.png)
-        - 散点图：可以看到native和boesfs的耗时均在均值上下小范围的正常波动.
-        ![](../images/BoesFS性能测试/sandian-ms.png)
-    - 平均带宽
-        - 柱状图：可以看到native平均带宽为775.55mb/s,boesfs为736.74mb/s
-        ![](../images/BoesFS性能测试/total-mb.png)
-        - 散点图：可以看到native和boesfs的平均带宽均在均值上下小范围的正常波动.
-        ![](../images/BoesFS性能测试/sandian-mb.png)
+    | 模型指标         | 具体参数                                               |
+    | ---------------- | ------------------------------------------------------ |
+    | 测试目录         | /home/boes/Final/boesfs/Code/test/performance_test/                        |
+    | 文件总数         | 10000                                                  |
+    | 目录宽度         | 20                                                     |
+    | 单个文件大小均值(变量遵循伽玛分布) | 131072B                                                |
+    | IO总线程数       | 50                                                     |
+    | 线程流操作集     | create、open、write、append、read、close、delete、stat、fsync、listdir |
+    | mode       | run 60s                                                    |
 
-    - 平均操作次数
-        - 柱状图：可以看到native平均操作频率为 37595.5051 ops/s,boesfs为35711.3798 ops/s
-        ![](../images/BoesFS性能测试/total-ops.png)
-        - 散点图：可以看到native和boesfs的平均操作频率均在均值上下小范围的正常波动
-        ![](../images/BoesFS性能测试/sandian-ops.png)
+    - 该工作负载会在项目的/home/boes/Final/boesfs/Code/test/performance_test/下生成一个大文件集tmp用于性能测试，文件总数是10000，该大文件集的目录宽度设置为20，平均每个文件的大小均值是131072Byte（遵循伽马分布）。发起IO请求的模拟线程为50个，均执行相同的文件操作流，运行60s。该工作负载会模拟一个文件服务器的实际大批量工作请求，每个IO线程会完成如下文件IO操作：
+        - 在测试目录中创建文件，写该文件，然后关闭该文件。
+        - 打开文件，读取整个文件，然后关闭该文件。
+        - 打开文件，追加文件内容，然后关闭该文件。
+        - 获取所有文件状态
+        - 列出目录下所有文件
+        - 删除所有文件
 
-- 对于每条流的情况，我们也进行了记录。native和boesfs的10次测量的平均情况以及开销如下，可以看到开销约为5%
-    |flowop	|native 	|boesfs 	| compare |
-    | ----- | ---------- | -------- | ------- |
-    |deletefile (ops/s)	|2891.6	|2746.1	|5.03%|
-    |listdir (ops/s)	|2891.6	|2746.1	|5.03%|
-    |statfile (ops/s)	|2891.6	|2746.2	|5.02%|
-    |fsyncfile (ops/s)	|2891.6	|2746.3	|5.02%|
-    |appendfilerand (ops/s)|	2891.9	|2746.8|	5.01%|
-    |openfile (ops/s)|	2892	|2746.8|	5.02%|
-    |closefile (ops/s)	|2892	|2746.8	|5.02%|
-    |readfile (ops/s)	|2892	|2746.8	|5.02%|
-    |writefile (ops/s)	|2892.1	|2746.8	|5.02%|
-    |createfile (ops/s)	|2892.3	|2747	|5.02%|
-
-    - 下面是平均值柱状图以及散点图。从中可以看出，native和boesfs，对于每一条操作流，其平均io频率均在均值上下小范围波动，性能开销也均在5%附近.
-    ![](../images/BoesFS性能测试/flowop.png)
-    ![](../images/BoesFS性能测试/sandian-flowop.png)
+除此之外，受制于filebench的限制，由filebench在workloads给出的示例可知，在测试flow makedir以及removedir时，需要采取set mode quit fist done模式，且经测试在将这两条flowop放入同一thread中时filebench自身会遇到问题，故区别于上述测试的run 60(mode为set mode quit timeout）。故，我们另写2个WML模型来测试makedir和removedir。工作负载如下。
 
 
-- 除此之外，受制于filebench的限制，由filebench在workloads给出的示例可知，在测试flow makedir以及removedir时，需要采取set mode quit fist done模式，且经测试在将这两条flowop放入同一thread中时filebench自身会遇到问题，故区别于上述测试的run 60(mode为set mode quit timeout）。故，我们另写2个脚本来测试makedir和removedir
-
-- 脚本2 : Code/test/performance_test/workloads/fileserver2.f ; 
+- WML模型2 : Code/test/performance_test/workloads/fileserver2.f ; 
     | 模型指标         | 具体参数                                               |
     | ---------------- | ------------------------------------------------------ |
     | 测试目录         | /home/boes/Final/boesfs/Code/test/performance_test/                        |
@@ -110,7 +74,8 @@ filebench是一个用于文件系统测试的工具集，能够通过WML（工�
     - 该工作负载会在项目的/home/boes/Final/boesfs/Code/test/performance_test/下生成一个大文件集tmp2用于性能测试，目录总数是10000，该大文件集的目录宽度设置为100。发起IO请求的模拟线程为50个，均执行相同的文件操作流，运行60s。
     - 该工作负载会模拟一个文件服务器的实际大批量工作请求，每个IO线程会按照上述设置，进行创建文件夹的IO操作
 
-- 脚本3 : Code/test/performance_test/workloads/fileserver3.f
+
+- WML模型3 : Code/test/performance_test/workloads/fileserver3.f
     | 模型指标         | 具体参数                                               |
     | ---------------- | ------------------------------------------------------ |
     | 测试目录         | /home/boes/Final/boesfs/Code/test/performance_test/                        |
@@ -122,8 +87,79 @@ filebench是一个用于文件系统测试的工具集，能够通过WML（工�
     - 该工作负载会在项目的/home/boes/Final/boesfs/Code/test/performance_test/下生成一个大文件集tmp2用于性能测试，目录总数是10000，该大文件集的目录宽度设置为100。发起IO请求的模拟线程为50个，均执行相同的文件操作流，运行60s。
     - 该工作负载会模拟一个文件服务器的实际大批量工作请求，每个IO线程会按照上述设置，进行删除文件夹的IO操作
 
-- 由于这两个测试的filebench的mode以及fileset设置相同，故我们将结果数据展示在一张表中. 从该图中可以看到，对于mkdir操作，native为9989.2ops/s，boesfs为9987.9ops/s；对于rmdir操作，native为9984ops/s，boesfs为9982.2ops/。性能开销低于%1.
-    - ![](../images/BoesFS性能测试/makedir-removedir2.png)
+
+### 测试结果
+
+- WML模型1：我们分别在native和boesfs环境下，根据上述模型和方法测试了10组数据，各个指标的结果如下图所示
+    - 其中柱状图用于观察平均值，散点图用于观察波动情况。其中，散点图中，直径较大的点为均值点.
+    - 平均流操作响应时间
+        - 可以看到native平均流操作响应时间为5.69ms/ops，boesfs为6ms/ops
+        - 且native和boesfs的耗时均在均值上下小范围的正常波动.
+          ![](../images/BoesFS性能测试/average-time.png)
+    
+    |                            | native | boesfs | 开销  |
+    | :------------------------: | :----: | :----: | :---: |
+    | 平均流操作响应时间(ms/ops) |  5.69  |   6    | 5.48% |
+    
+    - 平均IO带宽
+        - 可以看到native平均带宽为775.55mb/s，boesfs为736.74mb/s
+        - 且native和boesfs的平均带宽均在均值上下小范围的正常波动.
+        ![](../images/BoesFS性能测试/average-bandwidth.png)
+    
+    |                  | native | boesfs | 开销  |
+    | :--------------: | :----: | :----: | :---: |
+    | 平均IO带宽(mb/s) | 775.55 | 736.74 | 5.01% |
+    
+    - 平均每秒流操作数
+        - 可以看到native平均每秒流操作数为 37595.5051 ops/s，boesfs为35711.3798 ops/s
+        - 且native和boesfs的平均每秒流操作数均在均值上下小范围的正常波动
+        ![](../images/BoesFS性能测试/average-frequency.png)
+    
+    |                         |   native   |   boesfs   | 开销  |
+    | :---------------------: | :--------: | :--------: | :---: |
+    | 平均每秒流操作数(ops/s) | 37595.5051 | 35711.3798 | 5.01% |
+    
+    - 最后平均流操作响应时间、平均每秒流操作数、平均IO带宽3个指标总结如下表，损耗均为5%上下
+    
+    |I/O Summary|	native|	boesfs|	compare|
+    | --------- |   ----- | ----- | ------ |
+    |平均流操作响应时间(ms/ops)	 |5.69	|6.00	|5.48%|
+    |平均带宽(mb/s)	| 775.55|	736.74|	5.01%|
+    |平均每秒流操作数 (ops/s) | 37595.5051 | 35711.3798 | 5.01%|
+
+
+
+- 此外，对于每条流的情况，我们也进行了记录。native和boesfs的10组测量的平均情况以及开销如下.
+
+    - 下面是平均值柱状图以及散点图。从中可以看出，native和boesfs，对于每一条操作流，其平均每秒流操作数均在均值上下小范围波动，性能开销也均在5%附近。
+    ![](../images/BoesFS性能测试/each-flow2.png)
+    - 每条flow的具体数据以及开销比总结如下表，可以看到，性能开销约为5%
+
+    |flowop	|native (ops/s) 	|boesfs(ops/s) 	| compare |
+    | ----- | ---------- | -------- | ------- |
+    |deletefile	|2891.6	|2746.1	|5.03%|
+    |listdir	|2891.6	|2746.1	|5.03%|
+    |statfile	|2891.6	|2746.2	|5.02%|
+    |fsyncfile	|2891.6	|2746.3	|5.02%|
+    |appendfilerand|	2891.9	|2746.8|	5.01%|
+    |openfile|	2892	|2746.8|	5.02%|
+    |closefile	|2892	|2746.8	|5.02%|
+    |readfile	|2892	|2746.8	|5.02%|
+    |writefile	|2892.1	|2746.8	|5.02%|
+    |createfile	|2892.3	|2747	|5.02%|
+
+
+
+
+- WML模型2与WML模型3：我们分别在native和boesfs环境下，根据上述模型和方法测试了10组数据，mkdir flow 和 rmdir flow的结果如下图所示
+    - 由于这两个测试的filebench的mode以及fileset的设置相同，故我们将结果数据展示在一张表中. 从该图中可以看到，对于mkdir操作，native为9989.2ops/s，boesfs为9987.9ops/s；对于rmdir操作，native为9984ops/s，boesfs为9982.2ops/。性能开销均低于%1.
+    - ![](../images/BoesFS性能测试/rmdir-mkdir.png)
+
+    
+    |flowop	|native 	|boesfs 	| compare |
+    | ----- | ---------- | -------- | ------- |
+    |makedir (ops/s)	|9989.2	|9987.9	| < 1% |
+    |removedir (ops/s)	|9984	|9982.2	| < 1% |
 
 ## 内核源码压缩、解压、编译
 
@@ -193,7 +229,7 @@ sys 0.20
 
 ![tar](../images/BoesFS性能测试/tar.png)
 
-    
+
 ||native|boesfs|开销|
 |:-:|:-:|:-:|:-:|
 |平均耗时(sec)|82.31|87.23|5.98%|
@@ -206,7 +242,7 @@ native环境的平均耗时为82.31s，boesfs环境的平均耗时为87.23s，�
 
 ![tar](../images/BoesFS性能测试/untar.png)
 
-    
+
 ||native|boesfs|开销|
 |:-:|:-----:|:-:|:-:|
 |平均耗时(sec)|9.13|9.67|5.91%|
@@ -219,7 +255,7 @@ native环境的平均耗时为9.13s，boesfs环境的平均耗时为9.67s，两�
 
 ![tar](../images/BoesFS性能测试/make.png)
 
-    
+
 ||native|boesfs|开销|
 |:-:|:-----:|:-:|:-:|
 |平均耗时(sec)|7.44|7.95|6.85%|

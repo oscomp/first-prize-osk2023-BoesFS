@@ -1,5 +1,5 @@
 <!--
-	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=bar-label-rotation&code=MYewdgzgLgBADiCAZAltGBeGBtAUDGAcgBsBTAMykIBp8iAnFAcwAsraDCoQ4a7CARiCjcAtn04pIKACakJRKRFmkAKjwWElKpBXb9tcgErM2mw6QBCwseelz1cXZTvKHPE632T7VmyFFnb0VfaxEAzzNcAF0AblxcHigUcEwYAG86bhBiZLgALgy6AihGJiZSekLCAEMADzQFAnq0AAUQKShKwsyCPpgoAE84UmqIFhqZEAB3QmKYAF86BY4YMgqwGR75mRqoGsLsQnIwGiIhUghyCEJo5dXs4iE67f7xmcLSgFdSVYIQRikMBQaoAN0qyWANWITTWemqZTMfwGPGqwCBXXosPIpD2X3ooyK_QIohq9AA1j0YO9pp96D9FsiCLt9gA1FCkWkZaksD4Dem_GAEyYAeTAxEGhXI0IgpEZ8xJNSYKGAqmGhPSPL530FQxGhxIUnk1HOZLOhGgNWA5Nu8uJQsu3AJVJpdIZKwV1Jq4IAghAAJKkiou3lcnWLeZLAgegh1H0NCCHea9Yl6wmEKFdJgAwaw5oJ1Qqync10waXEWV24ksg44QgABnNAEZm42TYQAExtogAFm7hAAbP2ABz9pv1xvRJkwMA1USkADiNQKRAAzG3PbP59VAPPWgCXPQBueoBF5UADqZ5mdz0hIECZlJgNEYypzfpRmBTuiDeNoJP9FP9NNgtCPznlu6YAMKtAAqoABsqABSugDgxmekZ0O-BCyoCiY4Mmm6XtUJzngBppYtOAhkkuK71tOpCiHAEzKJhf7EuQN5fJhFqVByNyejG1Z7LW2CrgAdD2JpNj2gkAOwmhJ9aCQAnCaclCauonjvJoldoJw6iT2QlNiaHZNsOgmrqhfQ8QQjEEKB1QXFcNzToRghmlRNF0d-RL2mWLFsehnHPsSFl9DWhyyZRMBNiZimCQOBlyTFJo9pFACs0kdoJ4XDkJ4XjsZA53C-qx3AssRAA
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=bar-label-rotation&code=MYewdgzgLgBADiCAZAltGBeGBtAsAKBhgHIAbAUwDMpiAaAo4gJxQHMALG-wkqEOOgxIAjEFD4BbQT2IpIKACblpjOREXkAKvxUk1GpFS5DZ8pQCU2nXafVKAQmMk39S7XEPUXZrf0sdjGVdyR3EQCU9A1R9QyX9rAgBdAG4CAn4oFHBMGABvIUyoCgAuPKEiCmpS4mByMChyJl0iBoAPKGqAYQAFAFUYEAA3RvZyAEMFAcoYADEwOCYQACtyYFgxsEnHcggZgGUAWhmxsb3mmAgAV2E2jpJezcaYBRRKSka62FAwYEumJjqwAAnuc-HBqgAGYhCAC-3BaIBApEy4LKPBaLFYrEa1TGrTQ5zxaG6IDkDSYpXy6KIMCgQLg5GqEHYExAAHdodSYbD4TAKNjNpTys8xlAxqVsMRKGA6CIQDtKBBiIleQjUQB2CE8gqI0iiVpC6nM9mlKBMS7kVUDFifarDJiZYBjUjnSp3ZhWKI0sHVWr1Rrnd6iv6MtE0mkSMZMADWlIu7BNtPN5BgcOFRAUorGADUUOQ2XHjQWkxbaDAARMAPJgUhA0qUZ0QFNp6lESOsFDATT00O5eOJs2l2k9iVkOTKMvEYRR2XEaBjYDR5Wpq1EAHQEAAwsJ4uD5uri5jYYAQQgAEl273-7vk6nhdyeC2iK1j_iIBLhVTwy0RyQnQ1WE3EEDyJCBNE7WM8mvetG33dMRTFUcoUnABGWcUOQkgACZMOIAAWXCADZcIADlwjCoRVeCwDGCRyAAcTGVFiAAZmQ6jaNDYhAHnrQAlz0AM8jAEXlQAHU3OIgaLopAQH_LIwF9T4A3vIQqJ4IFXzQD9qS_b86QZO1nQtMSYAkriel6QADZUACldAHBjUSlJ4FSiCbG13xwT8OLo6ppSM3SuOnJoD38xjUQhA9yAkOAWXUVztO_GBKGky5XLnRo8yVeCn2_TNEJwFiADo8LLFC8Ly9Uy01PKAE4y0q_KWKKjCqqKnC8pIoq8PylCyywlCSLyljHJpTKiFimkTOqUQFSVA9fImmcwoiqKNLDOL4sS5LnLSzk4uGmlsvFHAITy0KYBQ_qarywjusqy6yzws6AFZyqw46yxI_KTowvrCMSe9eV-_AYWSIA
 	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
 -->
 <!DOCTYPE html>
@@ -57,6 +57,12 @@
 ];
 
 option = {
+  title: {
+    left: 'center',
+    text: 'CPU overhead of Fnproject and BoesFS-FaaS',
+    subtext: 'Under different concurrency',
+    top: '0'
+  },
   tooltip: {
     trigger: 'axis',
     axisPointer: {
@@ -64,7 +70,8 @@ option = {
     }
   },
   legend: {
-    data: ['fn', 'boesfs']
+    data: ['fn', 'boesfs'],
+    top: 70
   },
   toolbox: {
     show: true,
@@ -85,7 +92,7 @@ option = {
       axisTick: { show: false },
       data: ['0', '1', '10', '20', '40', '60', '80', '100'],
       nameGap: '30',
-      name: '每秒并发数',
+      name: '每秒触发数',
       nameLocation: 'center'
     }
   ],

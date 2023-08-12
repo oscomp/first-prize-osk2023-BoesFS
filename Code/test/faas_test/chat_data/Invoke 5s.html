@@ -1,5 +1,5 @@
 <!--
-	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAktAG7ADWesArAM40mwC-AGj5hgwHJBBFUGUmABOEAOZK882gEMKEHnyF98q6ABNpfTMY1gNRANo0AZtBqDYNAEbA8XBzwC6esKySoqmxLKY-A7UbgDMAKQu5rCKSgAWMTQALIlBpLCeYKIAtrQJSRGwAMYw1hDQADIa7ng4RAoArniBImI4nhRmlQ54Vh3yhOH5mFwajHgAglx0xRqq0vzJm7L6shQL2lxD-WAAniCTNFVWeErA8qcV-Z4dJhoPAOIaUrAOGjhcPB5UiWax2GgARhcbgATNCaLF4Vl4Rx4QA2eEAdnhAA54QBOeEQgAMND8wMw0A0xUugHMjQAyEYBCa0ADqZPUhUmkNYDXSAwWhVPDQcjyXg7YGnA46Y5yc6XRj_LpsynUun0wBvpoAX1NFmF2MzUEG8dmSMmmsA5lycSplF1oOHqeCtFisNlgtmJADpMbFMa4PcTYmjfe7_TCg_6fbA_bEsmGA7HA5Hg3HE8SsqGU9HyVsKVNpubaJ5vL5HVhZbb7SXQS63cH8Qm_RCIWGIbFm02UyS283id3m-mGzCs5VtpgAmh-ABuIA
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAKgBZ5YQC2zwAZrJwK7QBjSDFgBnPACcAbhAHNOwCbABi0EBOAArPENgBDaABNYAIWB5RygMoBaZXr1WaAGhKlRvAEbkqtcqLAeRVgARgAGFnZRWAEYSGheYF5RHABPZ1gIaClgAGsOQWYs2ABWURc3THxOalgaOWhyCQqMWABfV1awYGAcSBAiVFayCQgAczHJWj0KCHK3Drd8SaNBythDPTA9IgBtGk5oFzrPc1FOcoBdTtIsUCIAdjCFm9gx0cM14dhq2poAZgApC1bqMxgw_gAWYGvTCnMDdVi0IEg0ixRp6LIAGT0njwOCIYAkvDwLzc3V6pwoX1unDwW14EkIxG-mFEeikeAAgqIAJKsPSTQZtdYi1qLVoULmzUQ00hgVIgZn1LZ4MaKVKouFJIx6CSpADiegGPD0OHEsI2Wx2sH2IWONAATA7_g7IQ6Sg6AGwOh4OgAcDoAnA7wjRrutoHp2LRAOZGgBkIwCE1oAHUy1sCj7CxwAEWyg0FoDSaNDJrVS0rmcrIiuVUjNJLTGeVCcAb6aAF9Ti-LXuJRhY9ushrdMI3aIc01WlbQcFk8GOrds9mEAHQPf4PDJLsL_L3rxebx07zdr2Ab_6Qg9b8_b4-7i_XsKQ_d308R74S24DwfDk5nC6zhUTuop2gGdLUwTZ51tDcgyvDcQhCA8Qn-BD4LvcJkIQsIMIQx9YMdF9bjFTBLnQNoAG4gA
 	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
 -->
 <!DOCTYPE html>
@@ -42,13 +42,16 @@
 
     option = {
   title: {
-    text: 'Invoke 5s'
+    text: 'The time of function service for Fnproject and BoesFS-FaaS',
+    subtext: 'test for 10 times continuously, invoke once in 5s',
+    left: 'center',
   },
   tooltip: {
     trigger: 'axis'
   },
   legend: {
-    data: ['fn', 'boesfs']
+    data: ['fn', 'boesfs'],
+    top: 70
   },
   grid: {
     left: '3%',
@@ -66,8 +69,7 @@
     boundaryGap: false,
     data: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
     name: '执行次数',
-    nameLocation: 'center',
-    nameGap: '20'
+    nameLocation: 'center'
   },
   yAxis: {
     type: 'value',

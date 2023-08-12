@@ -14,6 +14,7 @@ cd Code
 ```shell
 ./make.sh [1 | 2 | 3]
 ```
+
 当选择参数为1时，脚本会自动编译BoesFS-in-Kernel模块。
 当选择参数为2时，脚本会自动编译BoesFS-Agent模块。
 当选择参数为3时，脚本会自动编译BoesFS-Check-Module模块，并将其中的bpf prog文件复制到BoesFS-Agent中供其使用。
@@ -25,6 +26,7 @@ BoesFS-in-Kernel是以内核模块的形式运行的，因此在使用BoesFS-Age
 ```shell
 sudo insmod ./BoesFS-in-Kernel/boesfs.ko user={用户名},limit={内存锁大小}
 ```
+
 其中用户名应该填入当前的用户名，内存锁大小是为了控制用户有足够的空间加载bpf prog，建议为128或以上。
 
 也可以通过修改in.sh，再运行的方式来装载BoesFS-in-Kernel，装载命令为：
@@ -33,7 +35,7 @@ sudo insmod ./BoesFS-in-Kernel/boesfs.ko user={用户名},limit={内存锁大小
 sh in.sh
 ```
 
-***
+---
 
 注意：使用BoesFS-Agent一定要先检查是否已经装载了BoesFS-in-Kernel，如果未装载，BoesFS-Agent无法将bpf prog加载使用，检查命令如下：
 
@@ -45,7 +47,7 @@ sudo lsmod
 
 ![装载成功](../images/使用手册/lsmod.png)
 
-***
+---
 
 > 此外，初次装载后需要重新登陆，使内存锁的修改生效
 
@@ -146,18 +148,18 @@ cd BoesFS-Agent
 
 如果要修改检查规则（即bpf prog中bpf map的内容），非交互模式下需要到non_interact.c文件第302行的if(){}中修改代码，交互模式下需要到interact.c文件第319行的else{}中修改代码；然后重新安装BoesFS-Agent，提供的bpf map操作函数如下：
 
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|int ebpf_data_next(ebpf_ctxtext_t *ctxtext, void *key, void *next, int idx)|获取bpf map的下一个key|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，next：获取的下一个key存入的地址，idx：选择的map号|成功：0；失败：-1|
-|int ebpf_data_lookup(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx)|根据key在bpf map中查找对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：获取的值存入的地址，idx：选择的map号|成功：0；失败：-1|
-|int ebpf_data_update(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx, int overwrite)|根据key在bpf map中更新对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：指向要更新的值的地址，idx：选择的map号，overwrite：是覆盖写还是非覆盖写的标志|成功：0；失败：-1|
-|int ebpf_data_delete(ebpf_ctxtext_t *ctxtext, void *key, int idx)|根据key在bpf map中查找对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，idx：选择的map号|成功：0；失败：-1|
+| 函数名                                                                                      | 作用                           | 参数                                                                                                                                                        | 返回值            |
+| ------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| int ebpf_data_next(ebpf_ctxtext_t *ctxtext, void *key, void *next, int idx)                 | 获取bpf map的下一个key         | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，next：获取的下一个key存入的地址，idx：选择的map号                                  | 成功：0；失败：-1 |
+| int ebpf_data_lookup(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx)                | 根据key在bpf map中查找对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：获取的值存入的地址，idx：选择的map号                                          | 成功：0；失败：-1 |
+| int ebpf_data_update(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx, int overwrite) | 根据key在bpf map中更新对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：指向要更新的值的地址，idx：选择的map号，overwrite：是覆盖写还是非覆盖写的标志 | 成功：0；失败：-1 |
+| int ebpf_data_delete(ebpf_ctxtext_t *ctxtext, void *key, int idx)                           | 根据key在bpf map中查找对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，idx：选择的map号                                                                   | 成功：0；失败：-1 |
 
 ### 修改acl/rbac模式的规则
 
 如果要修改acl/rbac模式下的检查规则，只需修改~/.boesfs/acl/model/model.txt和~/.boesfs/acl/model/policy.txt
 
-***
+---
 
 model.txt是acl/rbac模型文件，它内部需要定义检查字段，规则类型和比较字段，一个model.txt的acl模型格式如下
 
@@ -194,32 +196,37 @@ e = {规则类型}
 [matchers]
 m = {比较类型}
 ```
+
 注意文件不能有多余的回车、注释等，{}中的部分可以任意使用除回车外的空白符。
-此外，在rbac模型中，rbac规则可以有0~2项，每项规则占据1行，没有填写规则时退化为acl模型（每项规则占一行，有n条规则时，`[policy_definition]`和`[policy_effect]`之间有n+1行）。
+此外，在rbac模型中，rbac规则可以有0~2项，每项规则占据1行，没有填写规则时退化为acl模型（每项规则占一行，有n条规则时，`[policy_definition]`和 `[policy_effect]`之间有n+1行）。
 
 rbac规则只实现了两类，分别为"g=_,_"和"a=_,_;_,_"。其中"g=_,_"表示比较字段中可以对主体实现rbac检查，"a=_,_;_,_"表示比较字段中可以对文件操作和参数实现rbac检查
 
 检查字段可写入4个字段，分别为"sub"、"obj"、"act"和"args"，中间用","隔开，至少写入两个字段，字段不能重复，例如
+
 ```txt
 sub, act
 ```
+
 规则类型分为两种：黑名单规则和白名单规则，其中黑名单规则对应的字符串为"e=!some(where(p.eft\==deny))"，白名单对应的字符串为"e=some(where(p.eft\==allow))"。
 
-比较类型由比较字段之间通过`&&`连接而成。比较字段分为6类，对应的字符串和比较规则如下所示：
-|字符串|比较规则|
-|-|-|
-|r.sub\==p.sub|①二进制文件名对应相等|
-|g(r.sub,p.sub)|②二进制文件名对应的角色符合条件，与①不能同时使用|
-|r.obj\==p.obj|③路径对应相等|
-|r.act\==p.act|④文件操作对应相等|
-|r.args\==p.args|⑤文件操作的参数对应相等|
-|a(r.act,p.act;r.args,p.args)|⑥文件操作和参数对应的角色符合条件，与④或⑤不能同时使用|
+比较类型由比较字段之间通过 `&&`连接而成。比较字段分为6类，对应的字符串和比较规则如下所示：
+
+| 字符串                       | 比较规则                                                 |
+| ---------------------------- | -------------------------------------------------------- |
+| r.sub\==p.sub                | ①二进制文件名对应相等                                   |
+| g(r.sub,p.sub)               | ②二进制文件名对应的角色符合条件，与①不能同时使用       |
+| r.obj\==p.obj                | ③路径对应相等                                           |
+| r.act\==p.act                | ④文件操作对应相等                                       |
+| r.args\==p.args              | ⑤文件操作的参数对应相等                                 |
+| a(r.act,p.act;r.args,p.args) | ⑥文件操作和参数对应的角色符合条件，与④或⑤不能同时使用 |
 
 事实上只有六种比较字段的组合的一部分能形成比较类型，分别为：
 
-***
+---
 
 policy.txt是acl/rbac模型文件，在不使用rbac模式时，它内部只需要定义检查规则，其中一行定义一条检查规则，每条规则的格式如下：
+
 ```txt
 p, {不可信二进制程序名,} {路径名, } {文件操作, } {(参数,···), } [file/dir] , [allow/deny] 
 ```
@@ -232,43 +239,47 @@ p, {不可信二进制程序名,} {路径名, } {文件操作, } {(参数,···
 
 如果定义了"g=_,_"，policy.txt中可以定义主体角色分配规则
 主体角色分配规则的格式如下：
+
 ```txt
-g, 主体角色名, 不可信二进制程序名
+g, 不可信二进制程序名, 主体角色名
 ```
-此时检查规则中的`{不可信二进制程序名,}`应改为`{主体角色名,}`。
+
+此时检查规则中的 `{不可信二进制程序名,}`应改为 `{主体角色名,}`。
 
 如果定义了"a=_,_;_,_"，policy.txt中可以定义操作角色分配规则和检查规则
 主体角色分配规则的格式如下：
+
 ```txt
 a, 操作角色名, 文件操作, (参数,···)
 ```
-此时检查规则中的`{文件操作, } {(参数,···), }`应改为`{操作角色名,}`。
+
+此时检查规则中的 `{文件操作, } {(参数,···), }`应改为 `{操作角色名,}`。
 
 注意，路径名需要是绝对路径名，文件操作目前支持如下21个字段。
-|文件操作|含义|
-|:-:|:-:|
-|read|允许或禁止read操作|
-|lookup|允许或禁止lookup操作|
-|write|允许或禁止write操作|
-|open|允许或禁止open操作|
-|mkdir|允许或禁止mkdir操作|
-|unlink|允许或禁止unlink操作|
-|rmdir|允许或禁止rmdir操作|
-|mknod|允许或禁止mknod操作|
-|create|允许或禁止create操作|
-|link|允许或禁止link操作|
-|symlink|允许或禁止symlink操作|
-|rename|允许或禁止rename操作|
-|setattr|允许或禁止setattr操作|
-|getattr|允许或禁止getattr操作|
-|llseek|允许或禁止llseek操作|
-|iterate|允许或禁止iterate操作|
-|mmap|允许或禁止mmap操作|
-|lookup2|允许或禁止lookup2操作|
-|statfs|允许或禁止statfs操作|
-|fsync|允许或禁止fsync操作|
-|default|允许或禁止所有操作|
 
+| 文件操作 |         含义         |
+| :------: | :-------------------: |
+|   read   |  允许或禁止read操作  |
+|  lookup  | 允许或禁止lookup操作 |
+|  write  |  允许或禁止write操作  |
+|   open   |  允许或禁止open操作  |
+|  mkdir  |  允许或禁止mkdir操作  |
+|  unlink  | 允许或禁止unlink操作 |
+|  rmdir  |  允许或禁止rmdir操作  |
+|  mknod  |  允许或禁止mknod操作  |
+|  create  | 允许或禁止create操作 |
+|   link   |  允许或禁止link操作  |
+| symlink | 允许或禁止symlink操作 |
+|  rename  | 允许或禁止rename操作 |
+| setattr | 允许或禁止setattr操作 |
+| getattr | 允许或禁止getattr操作 |
+|  llseek  | 允许或禁止llseek操作 |
+| iterate | 允许或禁止iterate操作 |
+|   mmap   |  允许或禁止mmap操作  |
+| lookup2 | 允许或禁止lookup2操作 |
+|  statfs  | 允许或禁止statfs操作 |
+|  fsync  |  允许或禁止fsync操作  |
+| default |  允许或禁止所有操作  |
 
 ## 规则示例
 
@@ -279,29 +290,23 @@ a, 操作角色名, 文件操作, (参数,···)
 存在疑问
 
 - 用黑名单，对b.txt的unlink deny了，意思就是b.txt的其他api都生效吗。不继续匹配父目录的规则了？即使父目录存在有黑名单规则满足条件，都会失效吗。假设目前是这样的。
-
 - 对于第三条场景需求，该怎么实现呢
 
 **场景需求**
 
 - 不允许write和unlink目录/home/boes/test下的子文件和子目录
-
 - 特别的，允许write但不允许unlink文件/home/boes/test/sub/b.txt
 - 特别的，允许write且允许unlink文件/home/boes/test/sub/a.txt
-
-
 
 **检查规则**
 
 - model.txt采用黑名单策略、sub，obj，act全匹配
 - 将b.txt的 unlink deny 填写进file map中；同时，在dir map中添写test目录下的unlink 和 write deny。
-![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/soa_d.png)
-![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p1.png)
+  ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/soa_d.png)
+  ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p1.png)
 - 由上述匹配机制可知，当访问test目录下的子文件/目录时，会命中到dir map中对于/home/boes/test的ACL rule；但是访问其下的sub/b.txt时，会命中到file map中的ACL rule。故遵循实现的深度优先原则，可以实现上述需求。
 - 效果图如下，符合预期，实现需求
-![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r1.png)
-
-
+  ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r1.png)
 
 ### 场景2
 
@@ -319,60 +324,55 @@ a, 操作角色名, 文件操作, (参数,···)
 - 其中 file map中对于对boes的open权限是为了能够打开/home/boes目录，对test的lookup权限是为了能够找到test目录；而dir map中的权限均是对于子目录和子文件的限制。
   ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/soa_a.png)
   ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p2.png)
+
   - 由上述匹配机制可知，当访问/home/boes/test下的子文件和子目录时，最终会命中到dir map中的/home/boes/test ACL rule，实现需求。
 - 效果图如下，符合预期，实现需求
   ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r2.png)
   ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r22.png)
-
-
-
 - （3）例如 /home/boes/test0/A及其下子目录/文件不可见；/home/boes/test0/B 可见，B下的子目录子文件不可见；/home/boes/test0/a.txt不可见
-    - 对此，我们采用黑名单策略. model文件同（1）
-    - file map中填写/home/boes/test0/A lookup 和 /home/boes/test0/a.txt lookup的deny权限，同时，dir map中填写/home/boes/test0/B的lookup的deny权限。
-    - 注意这里在dir map而非file map中定义B的lookup deny，是因为需求中要求了B目录可见。
+
+  - 对此，我们采用黑名单策略. model文件同（1）
+  - file map中填写/home/boes/test0/A lookup 和 /home/boes/test0/a.txt lookup的deny权限，同时，dir map中填写/home/boes/test0/B的lookup的deny权限。
+  - 注意这里在dir map而非file map中定义B的lookup deny，是因为需求中要求了B目录可见。
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p3.png)
-    - 由上述匹配机制知，当尝试访问A目录和a.txt时，会由于对其本身的lookup deny而失败；当访问B目录时，由于file map中不存在该限制，会成功看见B目录信息；但是当访问子文件时会命中到dir map中的ACL rule，拦截。
-    - 效果图如下，符合预期，实现需求。
+  - 由上述匹配机制知，当尝试访问A目录和a.txt时，会由于对其本身的lookup deny而失败；当访问B目录时，由于file map中不存在该限制，会成功看见B目录信息；但是当访问子文件时会命中到dir map中的ACL rule，拦截。
+  - 效果图如下，符合预期，实现需求。
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r3.png)
-    - 特别的，由于vfs以及boesfs沙盒层的特性，每一次操作都会经历eBPF prog的检验。所以在使用lookup的白名单策略时，对用户有较高的要求，因为linux每次访问某个文件，首先要做的就是lookup到该文件。故要在白名单下限制文件访问，用户填写的规则需要保证其父目录可以被正确的open和lookup。其填写方式应当如上述的第一个例子
-
-
+  - 特别的，由于vfs以及boesfs沙盒层的特性，每一次操作都会经历eBPF prog的检验。所以在使用lookup的白名单策略时，对用户有较高的要求，因为linux每次访问某个文件，首先要做的就是lookup到该文件。故要在白名单下限制文件访问，用户填写的规则需要保证其父目录可以被正确的open和lookup。其填写方式应当如上述的第一个例子
 - （4）例如要实现被 挂载目录(/home/boes)下所有目录和文件均只有可见权限，但是不可读也不可写也不可删除等；且特别的，其下的某一目录/home/boes/test不可见；特别的，/home/boes/test1下的文件以及子目录，均可读可写。
-    - 对此，我们采用白名单策略。model文件同（2）
-    - file_map中填写/home/boes的open权限，/home/boes/test的default权限。在dir_map中填写/home/boes的open和lookup权限，/home/boes/test1的read、write、open、lookup权限。
-    - 其中，file_map中，对boes的open权限是为了打开boes，对/home/boes/test的default，是为了禁止lookup权限；dir_map中，对test1的read，write，open，和lookup权限，是为了对test1下的子目录以的子文件及子文件进行读写.
+
+  - 对此，我们采用白名单策略。model文件同（2）
+  - file_map中填写/home/boes的open权限，/home/boes/test的default权限。在dir_map中填写/home/boes的open和lookup权限，/home/boes/test1的read、write、open、lookup权限。
+  - 其中，file_map中，对boes的open权限是为了打开boes，对/home/boes/test的default，是为了禁止lookup权限；dir_map中，对test1的read，write，open，和lookup权限，是为了对test1下的子目录以的子文件及子文件进行读写.
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p4.png)
-    - 由上述匹配机制知，当想要查看boes下的目录和文件时，会最终命中到boes的ACL，Rule。特别的对于test的子文件/目录，会命中test的ACL Rule。同理，对于test1的子文件/目录，会命中到test1的ACL Rule。
-    - 效果图如下，符合预期，实现需求。
-    - 可以查看到boes下的除test之外的文件，但不可读写
+  - 由上述匹配机制知，当想要查看boes下的目录和文件时，会最终命中到boes的ACL，Rule。特别的对于test的子文件/目录，会命中test的ACL Rule。同理，对于test1的子文件/目录，会命中到test1的ACL Rule。
+  - 效果图如下，符合预期，实现需求。
+  - 可以查看到boes下的除test之外的文件，但不可读写
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4.png)
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_1.png)
-    - 可以对test1下的，进行读写，但不可进行其他操作，如删除等
+  - 可以对test1下的，进行读写，但不可进行其他操作，如删除等
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_2.png)
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r4_3.png)
-
-
 - （5）例如要实现，禁止/bin/bash对test文件夹，以及lookup.txt的任何访问，则有如下。
-    - 采用黑名单策略，且无需填写行为字段，也即无需填写read/write/unlink……
+
+  - 采用黑名单策略，且无需填写行为字段，也即无需填写read/write/unlink……
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/so_d.png)
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p5.png)
-    - 最终效果如图，符合预期
+  - 最终效果如图，符合预期
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r5.png)
-
 - （6）想要实现，只允许 /bin/bash 对于任何文件进行lookup，read，open操作，其余操作全部禁止。则有如下
-    - 采用白名单策略，无需填写object字段，也即无需填写path
+
+  - 采用白名单策略，无需填写object字段，也即无需填写path
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/sa_a.png)
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p6.png)
-    - 结果如下图，符合预期，实现需求。
+  - 结果如下图，符合预期，实现需求。
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r6.png)
-
-
 - （7）想要实现，任何程序，对于test/a.txt的权限都仅限于read，则有如下
-    - 采用黑名单策略，无需填写subject字段，也即无需填写要沙盒的程序名。
+
+  - 采用黑名单策略，无需填写subject字段，也即无需填写要沙盒的程序名。
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/moa.png)
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/p7.png)
-    - 效果如图，符合预期
+  - 效果如图，符合预期
     ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/r7.png)
-    
 - （8）相应的，对于上述的操作，Boesfs-in-Kernel会记录下所有被拦截的操作，写入日志中。如下。每次运行被沙盒程序，就会有一个对应的日志文件来记录。
-    ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/lg.png)
+  ![](../images/%E4%BD%BF%E7%94%A8%E6%89%8B%E5%86%8C/lg.png)

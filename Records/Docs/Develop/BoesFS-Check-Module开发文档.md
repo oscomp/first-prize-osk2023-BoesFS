@@ -150,14 +150,15 @@ typedef struct policy{
 
 | idx | type   | idx    | type   | idx    | type   |
 | --- | ------ | ------ | ------ | ------ | ------ |
-| 2   | read   | 11     | link   | 19     | lookup2|
-| 3   | write  | 12    | symlink| 20      | statfs |
-| 4   | lookup | 13    | rename | 21      | fsync  |
+| 2   | read   | 11     | link   |20      | statfs  |
+| 3   | write  | 12    | symlink| 21      | fsync   |
+| 4   | lookup | 13    | rename |
 | 5   | open   | 14    | setattr |
 | 6   | mkdir  | 15    | getattr |
 | 7   | unlink | 16    | llseek  |
 | 8   | rmdir  | 17    | iterate |
-| 10   | create | 18    | mmap | 
+| 9   | mknod  | 18    | mmap |
+| 10   | create | 19    | lookup2 | 
 
 
 当检测的时候通过查询map来获取path对应的权限，进行比较。
@@ -433,7 +434,7 @@ value是unsigned long，hash(参与匹配的参数)（前61位） + 后3位是�
       fsync_boesfs_args_t 	fsync_args;
     } union_args_t;
   ```
-  - 由于我们这里只会使用到path，故采用struct open_boesfs_args来接收args。由于path需要作为map查询的key，则key又必须位于ebpf stack上，故我们通过ebpf_helper模块提供的helper function : 来读取path.
+  - 由于我们这里会使用到path，故采用struct open_boesfs_args来接收args。由于path需要作为map查询的key，则key又必须位于ebpf stack上，故我们通过ebpf_helper模块提供的helper function : 来读取path.
   ```c
   bpf_boesfs_read_args(BOESFS_OPEN,&arg,ctx);
   ```

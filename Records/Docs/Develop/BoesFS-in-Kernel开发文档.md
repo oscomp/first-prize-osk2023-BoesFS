@@ -913,6 +913,7 @@ int reset_user_limits(void){
       .arg2_type	= ARG_PTR_TO_MEM,   //  pointer to valid memory (stack, packet, map value)
       .arg3_type  = ARG_PTR_TO_CTX,   //  pointer to context
   };
+  
   ```
 
 - 在初赛的实现中，字节码查询父目录规则时，所采用的实现方式是：重复将path作为key去查询map，一级一级，直到切割为空，确定map（map类型为hash_table）中不存在规则。由于key较大（至少256 bytes），故会将较长时间耗费在分割字符串以及查询map的哈希计算中，因此导致查询父目录规则占据了字节码较长时间。故，我们修改了维护父目录规则的方式，以类似于trie树的形式，维护了一个目录树结构，具体见下文。
@@ -930,47 +931,24 @@ int reset_user_limits(void){
         - ctx->dir_tree_root = NULL.
     ```c
     /**
-    * @brief : 返回一个指向path的最深父目录的规则policy_t的指针
+    * @brief : 构建目录树
     * @param ctx : kernel上下文
     * @param dir_tree_meta : 对于dir_tree元信息的描述
-    * @param p_dir_map : 用户设置的目录规则
+    * @param p_dir_map : 用户设置的目录规则集合
     **/
     BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir_tree_meta,void *,p_dir_map)
     {
-        int ret = 0;
-        if(dir_tree_meta == NULL){
-            ret = -EINVAL;
-            goto err;
-        }
+        //  ... check whether args invalid...
         struct dir_node * root = init_dir_tree_root();
-        if(root == NULL){
-            ret = -ENOMEM;
-            goto err;
-        }
-
         //  保存根节点. 稍后由字节码返回给boesfs沙盒层 保存在本prog mount的沙盒层的superblock下.
         ctx->dir_tree_root = root;
-        //  获取dir enrty数量
-        int dir_entries = dir_tree_meta->args[0];
         //  build dir tree
-        int i;
-        for(i=0;i<dir_entries;++i){
+        for(cond){
             struct dir_entry *d = k_bpf_map_lookup_elem_proto->func((void*)p_dir_map,(void*)(&i),0,0,0);
-            if(unlikely(d == NULL)) {
-                printk("i = %d\n");
-                break;
-            }
-            if(insert_dir_tree(root,d->path,d->rule) != TRUE){
-                ret = -EAGAIN;
-                goto err;
-            }
+            insert_dir_tree(root,d->path,d->rule)
         }
-
-    out:
-        return ret;
-    err: 
-        printk(KERN_ERR "insert or init error or invalid argument %d\n",ret);
-        return ret;
+        //  ... check ...
+        return ret
     }
 
     static const struct bpf_func_proto bpf_boesfs_build_dir_tree_proto = {
@@ -1026,40 +1004,18 @@ int reset_user_limits(void){
     **/
     BPF_CALL_4(bpf_boesfs_acl_dfs_path,struct boesfs_args *, ctx,void *,path,struct policy *, dst,int,constant)
     {
-        int ret = 0;
-        struct dir_node * root = ctx->dir_tree_root;
-        struct dir_node * dfs_parent = NULL;
-        char t_path[PATH_MAX_SUPP] = {0};
-        char *parent = path;
-        
-        //  constant. make a copy of parent path 
-        if (constant) {
-            ret = probe_kernel_read(t_path, path ,strlen(path));
-            parent = t_path;
-            if(ret < 0)
-                goto err;
-        }
-
-        skipelem(parent);
-
+        //  init and check        
+            ...
+        //  make copy of path according to 'constant'
+            ...
         //  find the depest parent directory
-        dfs_parent = query_dir_tree(root,parent);
-
-        if(dfs_parent == NULL){
-            goto out;
-        } 
-        
+        query_dir_tree(root,parent);
+            ...
         //  copy rule from kernel mem to ebpf stack
-        ret = probe_kernel_read(dst,&(dfs_parent->rule),sizeof(struct policy));
-
-        if(ret < 0){
-            printk("probe_kernel_read failed ret = %d!\n",ret);
-            goto err;
-        }
-
-    err:
-        printk(KERN_ERR "bpf_boesfs_acl_dfs_path failed ret = %d\n",ret);
-    out:
+        probe_kernel_read(dst,&(dfs_parent->rule),sizeof(struct policy));
+            ...
+        //  check and so on
+            ...
         return ret;
     } 
 

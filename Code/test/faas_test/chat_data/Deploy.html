@@ -1,5 +1,5 @@
 <!--
-	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAIniDsAJ40mwC-ANB2MMByQQRVBlJgAThADmMvJNoBDChADO7cTw7550ACaiOmfUrBKiAbRoAzaDW6waAI2B41NjQF0O28TOlDYnFMfBtqJwBmAFIHY1hpGQALCJoAFljeENhXMH4AW1oYuOyAYxhzCGgAGSVnPBwiKQBXPF8ssgEcVwojbJs8M2bJQmDSUjUlADc8AEE1AEl8pXlRTnj1rQ7YClnVNT7xsBYQUZpSszwZYEk2bcxXZoMlW4BxJRFYGyUcNTx72CmcxWGgARgcTgATBCaJEYWkYQBWGEANhhAHYYQAOGEAThhoIADDQvADoEp8mdAOZGgBkIwCE1oAHUxK43JlOqwAukBgtFKeGg5EkmkwfkwLD26kOEhOZymP1azNIrOpNMAb6aAF9ShVxtn9pO4rPExONMEraHYFUdpbQcFU8ObSECLLBLOi0gA6SGQyKON2gyIo72uwlY0EBwkorGhrHoyMh2Buwm4iNx90o3EByGE2M-3GI0kbAGGo0mpyudyeO1kS1Oa3QW0AkxmR2WQmu32xluEl2ODsor2wDtd_uB9FJgdpbvD0fDvs9yETsO4vPZTaYHxoTgAbiAA
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAKgBZ5YQC2zwAZrJwK7QBjSDFgATPCBzAAnj2AAnWADFoIecABWeIbACG0UbABCwPAGclAZQC0S3bss0ANCVJneAI3JVa5M2DlFAEYABhZ2M1gBGEhoXmBeMxxpZ1dMfE5qWBoBPGhyeRpXAF8XDCxgYBxIECJUcrJ5CABzZrx5Wl0KCDMi8tLXfDaDOrSxXTBdIgBtGk5oZ2yPUzNOXoBdMtIK2tgAdhCSrdhmptFRhtgMrJoAZgBSVMum5oYbgBZH48xlsDBgVi0B5PbbRfK6CDQAAyug8eBwRDA8l4eCOrn-VWWFAu204eAmvHkhGIl0wZl0ADc8ABBMwASVYujadWKY1Z_WOFGp3TMONIYGkIGJOQmeGaChS31gy34ol08mkAHFdLtOLocGY8FK5ZMZjQgosaAAmQ23Q3vQ0AVkNADZDXtDQAOQ0ATkNoRomzG0F07FogHMjQAyEYBCa0ADqYg0g-9hQ4ACCZQaC0XL5dp9TADcrSbk9PlkQXCinqlERzBR4VBwBvpoAX1LTsAzZPaEHMMzG9W2pd9wvmJf5-doOEheB7mB1U1g0z27wAdEajbcnLBp0FbjaF9OQo6gmupyEbY7txu9gfNweXfvFzObS7t0aQluL0EXZavZd66Q2-2y7RluY1sOsH22QDtAQ5SiOExjtMIRTsu97QSEk4LvBNrzrA8GIWhO57Oe6HvEhWE4VhqHIUa-G7i6L7bOymDrOgxQANxAA
 	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
 -->
 <!DOCTYPE html>
@@ -42,13 +42,16 @@
 
     option = {
   title: {
-    text: 'Deploy'
+    text: 'The time of function deploy for Fnproject and BoesFS-FaaS',
+    subtext: 'test for 10 times continuously',
+    left: 'center'
   },
   tooltip: {
     trigger: 'axis'
   },
   legend: {
-    data: ['fn', 'boesfs']
+    data: ['fn', 'boesfs'],
+    top: 70
   },
   grid: {
     left: '3%',
@@ -66,8 +69,7 @@
     boundaryGap: false,
     data: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
     name: '执行次数',
-    nameLocation: 'center',
-    nameGap: '20',
+    nameLocation: 'center'
   },
   yAxis: {
     type: 'value',

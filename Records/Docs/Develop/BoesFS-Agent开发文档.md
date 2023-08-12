@@ -1,6 +1,7 @@
 # BoesFS-Agent开发文档
 
 ## 概述
+
 ![BoesFS-Agent组成架构](../images/BoesFS-Agent/BoesFS-Agent组成架构.png)
 BoesFS-Agent是BoesFS项目的用户态程序部分，由C/go编写而成，最终编译为一个二进制可执行文件。BoesFS-Agent为BoesFS项目提供了包括如下支持：
 
@@ -14,7 +15,6 @@ BoesFS-Agent是BoesFS项目的用户态程序部分，由C/go编写而成，最�
 - **提供和BoesFS-in-Kernel交互的接口**。BoesFS-Agent在挂载boesfs文件系统，通过mount操作创建一个文件系统沙盒层时，向BoesFS-in-Kernel传递操作参数选项，从而完成BoesFS-in-Kernel的初次设置。
 - **控制运行不可信二进制程序进程的能力**。BoesFS-Agent在创建运行不可信二进制程序的进程后，会修改该进程的capability，控制该进程的能力，进一步对它安全控制。
 - **bpf map用户态控制封装**。BoesFS-Agent使用结构体去维护生成的bpf prog文件和bpf map文件的文件描述符，因此也封装了控制bpf map的函数。
-
 
 ## 安装方法
 
@@ -30,7 +30,7 @@ make
 
 在初赛中，整个BoesFS-Agent的设计主要集中在3个方面，分别是如何载入bpf prog程序、如何读取ACL文件到bpf map中以及非特权用户如何隔离地将沙盒文件系统挂载到指定的目录下，其他方面都是对BoesFS-Agent功能的完善（比如输出交互模式菜单，交互模式获取输入等）。而读取ACL文件到bpf map中虽然比较繁琐，但逻辑简单，只需通过BoesFS-Check-Module的需求将文件中相应的内容通过字符串匹配来解析填入bpf map中即可，因此本部分主要介绍如何解决另外两个问题。
 
-**如何载入bpf prog程序**。在Linux源码中，samples/bpf目录下存在一个名为bpf_load.c的函数，其提供了`load_bpf_file()`等接口以供载入bpf prog程序。但是由于BoesFS的PROG TYPE原本在内核中是不存在的，因此需要对该bpf_load.c文件做出修改，使编译过后的bpf_load中的函数能够根据bpf prog程序中的SEC("boesfs")识别出新加入的BPF_PROG_TYPE_BOESFS类型，从而将bpf prog程序载入到ebpf虚拟机中。
+**如何载入bpf prog程序**。在Linux源码中，samples/bpf目录下存在一个名为bpf_load.c的函数，其提供了 `load_bpf_file()`等接口以供载入bpf prog程序。但是由于BoesFS的PROG TYPE原本在内核中是不存在的，因此需要对该bpf_load.c文件做出修改，使编译过后的bpf_load中的函数能够根据bpf prog程序中的SEC("boesfs")识别出新加入的BPF_PROG_TYPE_BOESFS类型，从而将bpf prog程序载入到ebpf虚拟机中。
 
 **非特权用户如何隔离地将沙盒文件系统挂载到指定的目录下**。为了让任意用户均可运行BoesFS，BoesFS必须被设计成允许任意用户完成BoesFS-Agent的所有功能。然而非特权用户是没有权限对文件系统进行挂载和卸载的，也没有权限对自己的capability进行管理。同时我们需要创建一个隔离的环境，使运行不可信二进制文件时，该进程的挂载目录下的文件操作会被进行检查，而环境以外的进程不受影响。BoesFS采用的解决办法是采用user namespace里创建mount namespace的策略：在创建user namespace后，进程立刻拥有了全部capability，同时也拥有了创建mount namespace和挂载卸载文件系统的权限；此时让进程创建一个mount namespace再进入其中挂载文件系统boesfs，就能够与该环境以外的进程隔离开来，并能够进行安全检查。
 
@@ -54,52 +54,57 @@ BoesFS-Agent会从main部分启动，BoesFS-Agent通过解析用户输入的命�
 该部分对应架构图中的utils部分，该部分实现的功能为**控制运行不可信二进制程序进程的能力**；同时该部分为以下功能提供了工具函数作为支持：①**提供可视化的交互页面**；②**提供便捷的非交互模式**；③**提供隔离的挂载环境**；④**acl模式规则载入**；⑤**rbac模式规则载入**。
 
 实现**控制运行不可信二进制程序进程的能力**时，BoesFS-Agent采取的策略是直接修改进程对应的capability结构体。在设计上，为了隔离的挂载环境，运行不可信二进制程序的进程继承了其父进程的capability，而其父进程又是对应的user namespace的第一个进程，这导致这对父子进程都拥有这个user namespace的全部capability。为了确保安全，BoesFS-Agent需要将该进程的capability清空，而正好该进程拥有全部的capability，包括设置capability的能力，因此在工具函数集部分定义了一个设置当前进程的结构体的函数，以供interact和non_interact进程调用。
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|void reset_caps(void)|设置当前进程的capability为空|无|无|
+
+| 函数名                | 作用                         | 参数 | 返回值 |
+| --------------------- | ---------------------------- | ---- | ------ |
+| void reset_caps(void) | 设置当前进程的capability为空 | 无   | 无     |
 
 为**提供可视化的交互页面**提供支持。由于可视化的交互页面需要的输入输出较多，为了更加清晰地编写和检查主逻辑。utils定义了一系列获取输入的函数和用于输出的函数，设计的输入输出定义如下：
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|int create_file(char *path)|在指定的路径下创建文件|path：要创建的文件的路径名|成功：0；失败：1|
-|void info(const char *str)|向标准输出流打印一条字符串|str：要打印的字符串|无|
-|void get_command(char *dst)|从标准输入流获取一条用户输入的命令|dst：用于存放用户输入的命令|无|
-|int get_filename(char *command, char *filename)|从命令中提取要运行的文件名|command：被提取的源命令；filename：用于存放得到的文件名|成功：0；失败：1|
-|void get_path(const char *str, char *path)|从标准输入流读取一条路径并检查是否能够访问|str：提示用户输出的字符串；path：用于存放得到的路径|无|
-|void dump_file(char *file)|向标准输出流打印整个文件里的内容|file：文件的路径|无|
-|int get_num(const char* str)|从标准输入流获取用户输入的数字（仅0~9999）|str：提示用户输出的字符串|用户输入的实际数字|
-|int get_yn(const char* str)|从标准输入流获取用户的yes或no选择|str：提示用户输出的字符串|用户输入y/Y/回车：1；用户输入n/N：0|
-|int get_choice(void)|从标准输入流获取用户的菜单选择（仅1-9）|无|用户输入的一位数|
-|void menu(void)|向标准输出流打印交互界面的菜单|无|无|
-|void check_access(char *dir)|检查路径是否能够被访问|dir：要检查的路径|无|
 
-在决赛的开发过程中，由于加入了动态替换acl/rbac规则的功能，修改了相应的函数`menu()`和`get_choice()`
+| 函数名                                          | 作用                                       | 参数                                                    | 返回值                              |
+| ----------------------------------------------- | ------------------------------------------ | ------------------------------------------------------- | ----------------------------------- |
+| int create_file(char *path)                     | 在指定的路径下创建文件                     | path：要创建的文件的路径名                              | 成功：0；失败：1                    |
+| void info(const char *str)                      | 向标准输出流打印一条字符串                 | str：要打印的字符串                                     | 无                                  |
+| void get_command(char *dst)                     | 从标准输入流获取一条用户输入的命令         | dst：用于存放用户输入的命令                             | 无                                  |
+| int get_filename(char *command, char *filename) | 从命令中提取要运行的文件名                 | command：被提取的源命令；filename：用于存放得到的文件名 | 成功：0；失败：1                    |
+| void get_path(const char *str, char *path)      | 从标准输入流读取一条路径并检查是否能够访问 | str：提示用户输出的字符串；path：用于存放得到的路径     | 无                                  |
+| void dump_file(char *file)                      | 向标准输出流打印整个文件里的内容           | file：文件的路径                                        | 无                                  |
+| int get_num(const char* str)                    | 从标准输入流获取用户输入的数字（仅0~9999） | str：提示用户输出的字符串                               | 用户输入的实际数字                  |
+| int get_yn(const char* str)                     | 从标准输入流获取用户的yes或no选择          | str：提示用户输出的字符串                               | 用户输入y/Y/回车：1；用户输入n/N：0 |
+| int get_choice(void)                            | 从标准输入流获取用户的菜单选择（仅1-9）    | 无                                                      | 用户输入的一位数                    |
+| void menu(void)                                 | 向标准输出流打印交互界面的菜单             | 无                                                      | 无                                  |
+| void check_access(char *dir)                    | 检查路径是否能够被访问                     | dir：要检查的路径                                       | 无                                  |
+
+在决赛的开发过程中，由于加入了动态替换acl/rbac规则的功能，修改了相应的函数 `menu()`和 `get_choice()`
 
 为**提供便捷的非交互模式**提供支持。非交互模式不需要用户在运行BoesFS-Agent后进行输入，却仍有较多的输出，因此在工具函数集中也为非交互模式提供了函数，设计的输出定义如下：
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|void usage(char *pname)|打印BoesFS-Agent非交互模式的使用方法|pname：要显示的文件名|无|
-|void display_creds_and_caps(void)|向标准输出流打印当前进程的capability|无|无|
-|void print_mount_points(void)|向标准输出流打印当前系统的所有挂载点|无|无|
-|void print_status(const char *msg)|向标准输出流打印当前状态下的进程信息|msg：要打印的信息标题|无|
+
+| 函数名                             | 作用                                 | 参数                  | 返回值 |
+| ---------------------------------- | ------------------------------------ | --------------------- | ------ |
+| void usage(char *pname)            | 打印BoesFS-Agent非交互模式的使用方法 | pname：要显示的文件名 | 无     |
+| void display_creds_and_caps(void)  | 向标准输出流打印当前进程的capability | 无                    | 无     |
+| void print_mount_points(void)      | 向标准输出流打印当前系统的所有挂载点 | 无                    | 无     |
+| void print_status(const char *msg) | 向标准输出流打印当前状态下的进程信息 | msg：要打印的信息标题 | 无     |
 
 在**提供隔离的挂载环境**时，由于在创建user namespace后，BoesFS-Agent需要通过修改相关文件的方式去修改进程在user namespace的映射，因此工具函数集在修改文件的方面定义了几个工具函数以供使用，文件操作函数的定义如下：
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|int setgroups_control(pid_t pid, int action)|修改/proc/pid/setgroups的内容为设定的值|pid：要修改的文件对应的进程号；action：要修改的值|成功：0；失败：-1|
-|int update_map(char *mapping, char *map_file)|修改/proc/pid/map_file的内容为设定的值|mapping：要修改的值；map_file：要修改的map文件路径|成功：0；失败：-1|
-|int update_uid_map(pid_t pid, int inside_id, int outside_id)|修改/proc/pid/uid_map，使进程的uid被映射到外部uid|pid：要修改的文件对应的进程号；inside_id：要被映射的内部uid号；outside_id：要映射到的外部uid号|成功：0；失败：-1|
-|int update_gid_map(pid_t pid, int inside_id, int outside_id)|修改/proc/pid/gid_map，使进程的gid被映射到外部gid|pid：要修改的文件对应的进程号；inside_id：要被映射的内部gid号；outside_id：要映射到的外部gid号|成功：0；失败：-1|
 
-在决赛的开发过程中，为了配合Boesfs-FaaS的接入，修改了相应的函数`update_uid_map()`和`update_gid_map()`
+| 函数名                                                       | 作用                                              | 参数                                                                                           | 返回值            |
+| ------------------------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
+| int setgroups_control(pid_t pid, int action)                 | 修改/proc/pid/setgroups的内容为设定的值           | pid：要修改的文件对应的进程号；action：要修改的值                                              | 成功：0；失败：-1 |
+| int update_map(char *mapping, char *map_file)                | 修改/proc/pid/map_file的内容为设定的值            | mapping：要修改的值；map_file：要修改的map文件路径                                             | 成功：0；失败：-1 |
+| int update_uid_map(pid_t pid, int inside_id, int outside_id) | 修改/proc/pid/uid_map，使进程的uid被映射到外部uid | pid：要修改的文件对应的进程号；inside_id：要被映射的内部uid号；outside_id：要映射到的外部uid号 | 成功：0；失败：-1 |
+| int update_gid_map(pid_t pid, int inside_id, int outside_id) | 修改/proc/pid/gid_map，使进程的gid被映射到外部gid | pid：要修改的文件对应的进程号；inside_id：要被映射的内部gid号；outside_id：要映射到的外部gid号 | 成功：0；失败：-1 |
+
+在决赛的开发过程中，为了配合Boesfs-FaaS的接入，修改了相应的函数 `update_uid_map()`和 `update_gid_map()`
 
 **acl模式规则载入**和**rbac模式规则载入**需要对用户的文件内容进行处理，为了不让读取函数过于冗长和方便后续hook的函数api的添加，工具函数集中提供了两个函数以供acl模式规则载入使用，函数如下：
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|int check_op(char *str)|根据传入的字符串读取操作类型|str：要识别的字符串|成功：操作类型的值；失败：-1|
-|void str_handle(char *str)|将字符串的空格去掉并去掉回车|str：要处理的字符串|无|
 
-在决赛的开发过程中，由于扩充了Boesfs文件系统检查的api，修改了相应的函数`check_op()`
+| 函数名                     | 作用                         | 参数                | 返回值                       |
+| -------------------------- | ---------------------------- | ------------------- | ---------------------------- |
+| int check_op(char *str)    | 根据传入的字符串读取操作类型 | str：要识别的字符串 | 成功：操作类型的值；失败：-1 |
+| void str_handle(char *str) | 将字符串的空格去掉并去掉回车 | str：要处理的字符串 | 无                           |
+
+在决赛的开发过程中，由于扩充了Boesfs文件系统检查的api，修改了相应的函数 `check_op()`
 
 ## 交互模式（interactive mode）
 
@@ -119,25 +124,25 @@ BoesFS-Agent会从main部分启动，BoesFS-Agent通过解析用户输入的命�
 
 **BoesFS-Agent程序信息的储存与维护**。为了方便使用各种信息，BoesFS-Agent在交互的循环外维护了一个静态的结构体，用于记录用户设置的各个参数，包括是否为ACL模型控制模式，ebpf prog程序路径等。在程序运行前，结构体成员有它们的默认值，这些默认值在后面会讲述到。结构体的成员变量如下：
 
-|成员|类型|含义|
-|-|-|-|
-|is_ACL|int|是否为ACL模型控制模式|
-|prog[PATH_MAX_SUPP]|char|要加载的ebpf prog程序路径|
-|mount_dir[PATH_MAX_SUPP]|char|BoesFS的挂载目录|
-|verbose|int|是否打印运行前的进程信息|
-|kill|int|杀死子进程时触发警告数量的阈值|
-|result_file[PATH_MAX_SUPP]|char|运行的二进制程序的结果输出文件路径|
-|has_log|int|是否使用日志记录功能|
-|log_file[PATH_MAX_SUPP]|char|运行的二进制程序的的日志文件路径（不完整）|
+| 成员                       | 类型 | 含义                                       |
+| -------------------------- | ---- | ------------------------------------------ |
+| is_ACL                     | int  | 是否为ACL模型控制模式                      |
+| prog[PATH_MAX_SUPP]        | char | 要加载的ebpf prog程序路径                  |
+| mount_dir[PATH_MAX_SUPP]   | char | BoesFS的挂载目录                           |
+| verbose                    | int  | 是否打印运行前的进程信息                   |
+| kill                       | int  | 杀死子进程时触发警告数量的阈值             |
+| result_file[PATH_MAX_SUPP] | char | 运行的二进制程序的结果输出文件路径         |
+| has_log                    | int  | 是否使用日志记录功能                       |
+| log_file[PATH_MAX_SUPP]    | char | 运行的二进制程序的的日志文件路径（不完整） |
 
 除此之外，决赛中为了实现动态调整acl/rbac规则的功能，使用了链表结构记录下所有的进程，其中链表节点的成员变量如下：
 
-|成员|类型|含义|
-|-|-|-|
-|pid|pid_t|该进程的pid（即执行不可信二进制程序的进程的父进程）|
-|exec_pid|pid_t|该进程的子进程pid（即执行不可信二进制程序的进程）|
-|fd|int|能与该进程通信的文件描述符|
-|next|struct pid_list *|指向下一个进程，若没有下一个进程，则为NULL|
+| 成员     | 类型              | 含义                                                |
+| -------- | ----------------- | --------------------------------------------------- |
+| pid      | pid_t             | 该进程的pid（即执行不可信二进制程序的进程的父进程） |
+| exec_pid | pid_t             | 该进程的子进程pid（即执行不可信二进制程序的进程）   |
+| fd       | int               | 能与该进程通信的文件描述符                          |
+| next     | struct pid_list * | 指向下一个进程，若没有下一个进程，则为NULL          |
 
 **BoesFS-Agent交互模式启动**。用户在运行启动命令后，程序会先进行初始化工作。在决赛开发过程中，我们决定使用相对固定路径——`~/.boesfs`作为工作目录。在初始化时会将工作目录记录下来，便于后续方便生成结果输出文件和日志文件，并检查工作目录下是否有result和log两个文件夹。这两个文件夹用于存放运行的二进制程序的结果输出文件和日志文件，如果文件夹不存在，程序会自动创建。
 
@@ -169,7 +174,7 @@ void interactive(void)
 
 ![菜单](../images/BoesFS-Agent/菜单.png)
 
-初赛在菜单中共设置了8个功能，决赛时添加了动态调整acl/rbac规则的功能，改9个功能排列如下
+初赛在菜单中共设置了8个功能，决赛时添加了动态调整acl/rbac规则的功能，该9个功能排列如下
 1）设置ebpf prog程序的使用模式
 2）设置运行不可信二进制程序时BoesFS的挂载目录
 3）设置是否打印准备运行不可信二进制程序前的准备工作信息
@@ -180,7 +185,7 @@ void interactive(void)
 8）重新加载所有正在运行的进程的acl/rbac规则
 9）退出程序
 
-**设置ebpf prog程序的使用模式**分为用户自定义模式和ACL/RBAC模型控制模式，程序启动时默认使用ACL模型控制模式（status结构体中的is_ACL为1）。在选择用户自定义模式时，BoesFS-Agent会开启一个新的进程，将prog目录下的user_prog.c文件编译而成user_prog.o，并将主程序的ebpf prog程序的路径改为prog/user_prog.o，因此用户在选择该模式前，应该在prog目录下自行编写好user_prog.c（BoesFS-Check-Module中已提供一个默认的user_prog.c文件）。在选择ACL模型控制模式时，BoesFS-Agent会将主程序的ebpf prog程序的路径改为acl/prog/acl_prog.o，该acl_prog.o在BoesFS-Agent安装时就会默认由prog目录下的acl_prog.c编译而成。用户自定义模式的程序逻辑如下：
+**设置ebpf prog程序的使用模式**分为用户自定义模式和ACL/RBAC模型控制模式，程序启动时默认使用ACL模型控制模式（status结构体中的is_ACL为1）。在选择用户自定义模式时，BoesFS-Agent会开启一个新的进程，将prog目录下的user_prog.c文件编译而成user_prog.o，并将主程序的ebpf prog程序的路径改为prog/user_prog.o，因此用户在选择该模式前，应该在prog目录下自行编写好user_prog.c（BoesFS-Check-Module中已提供一个默认的user_prog.c文件）。在选择ACL/RBAC模型控制模式时，BoesFS-Agent会将主程序的ebpf prog程序的路径改为acl/prog/acl_prog.o，该acl_prog.o在BoesFS-Agent安装时就会默认由prog目录下的acl_prog.c编译而成。用户自定义模式的程序逻辑如下：
 
 ```c
 int make_prog_u() {
@@ -252,7 +257,7 @@ void dump_file(char *file) {
 	while(1) {
 		fgets(buf, 511, (FILE*)f);
 		if(feof(f)) break;
-		printf("%s", buf);	
+		printf("%s", buf);
 	}
 	fclose(f);
 	return;
@@ -305,9 +310,9 @@ void interact() {
     }
 ```
 
-由于总是在子进程P1设置完运行环境（包括改变标准输出流等）之后父进程P0才开始继续运行，在这个过程中父进程没有修改其静态结构体status中的数据的时机，确保了P1在设置运行环境的时候对该结构体中数据的引用不会发生混淆。而为了达到这一目的，P1在P2设置完环境前都不会通过管道将pid写回给P0，使P0一直处于read的阻塞状态。P0继续运行后，用户不再能知道P1及其子进程的运行情况，其输出会被重定向至P1创建的结果文件中。P1调用的`run_elf_boesfs()`函数会创建一个隔离的环境去运行用户输入的命令（运行不可信二进制程序的命令）。
+由于总是在子进程P1设置完运行环境（包括改变标准输出流等）之后父进程P0才开始继续运行，在这个过程中父进程没有修改其静态结构体status中的数据的时机，确保了P1在设置运行环境的时候对该结构体中数据的引用不会发生混淆。而为了达到这一目的，P1在P2设置完环境前都不会通过管道将pid写回给P0，使P0一直处于read的阻塞状态。P0继续运行后，用户不再能知道P1及其子进程的运行情况，其输出会被重定向至P1创建的结果文件中。P1调用的 `run_elf_boesfs()`函数会创建一个隔离的环境去运行用户输入的命令（运行不可信二进制程序的命令）。
 
-`run_elf_boesfs()`在P1中，其要输出到屏幕上的信息全部通过管道传输给P0，这通过传入的管道文件描述符实现。P1初期会创建结果文件（文件名从status结构体中获取），解析传入的命令并将其存入argv数组中，并分配与P2通信与同步的管道。然后P1通过从status获取的bpf prog二进制程序路径，调用`ebpf_init()`（具体流程见ebpf相关接口）将相应模式下的bpf prog二进制程序加载到ebpf虚拟机中，并根据当前用户所处的模式对bpf prog中的map进行填写。如果用户当前的模式是用户自定义bpf prog模式，用户使用Agent时需要相应地修改此处的代码来填入用户想要填入bpf map中的内容；如果用户当前的模式是ACL/RBAC模式，P1将调用`read_acl_rbac()`根据工作下的model.txt和policy.txt将检查规则写入bpf map。具体逻辑大致如下：
+`run_elf_boesfs()`在P1中，其要输出到屏幕上的信息全部通过管道传输给P0，这通过传入的管道文件描述符实现。P1初期会创建结果文件（文件名从status结构体中获取），解析传入的命令并将其存入argv数组中，并分配与P2通信与同步的管道。然后P1通过从status获取的bpf prog二进制程序路径，调用 `ebpf_init()`（具体流程见ebpf相关接口）将相应模式下的bpf prog二进制程序加载到ebpf虚拟机中，并根据当前用户所处的模式对bpf prog中的map进行填写。如果用户当前的模式是用户自定义bpf prog模式，用户使用Agent时需要相应地修改此处的代码来填入用户想要填入bpf map中的内容；如果用户当前的模式是ACL/RBAC模式，P1将调用 `read_acl_rbac()`根据工作下的model.txt和policy.txt将检查规则写入bpf map。具体逻辑大致如下：
 
 ```c
     // 解析传入的命令并将其存入argv数组
@@ -320,22 +325,29 @@ void interact() {
     else // user-defined code
 ```
 
-在经过上面的步骤后，P1已经完成了需要向P2传递的参数的创建（argv数组，描述bpf prog的结构体ctx，两条管道）。为了有权限挂载文件系统，BoesFS使用了`clone()`来创建子进程P2，flags设置为SIGCHLD | CLONE_NEWUSER，这使得P2在创建的时候同时创建了一个user namespace。根据user namespace的机制，P2在这个user namespace中拥有全部的capability，因此P2才能够创建mount namespace以及挂载文件系统boesfs，同时，P1会成为创建user namespace的父进程。然而，由于c语言直接调用`clone()`生成的user namespace是没有提供用户映射的，导致P2的uid和gid会默认映射为overflowuid和overflowgid（即65534和65534），也就是nobody用户和nobody用户组。在此uid和gid下，进程创建文件或创建目录等功能都是会令操作系统出现异常而无法进行的。为了让P2变回正常的进程，在P2进行创建mount namespace等操作前，BoesFS-Agent需要向P2的pid对应的uid_map和gid_map文件中写入映射（决赛中为了协调Boesfs-FaaS的开发，统一将user namespace的用户映射为合外部的当前用户一致）。而这一操作只有该user namespace的父系进程有权限，即P0和P1，同时Linux 3.9.0后非特权用户在写入gid_map前必须先设置进程对应的setgroups文件。因此最终的逻辑为：①创建P2；②P2阻塞；③P1修改P2的setgroups文件；④P1修改P2的uid_map和gid_map文件；⑤P1通知P2继续运行。clone传递的结构体参数和代码逻辑大致如下：
+在经过上面的步骤后，P1已经完成了需要向P2传递的参数的创建（argv数组，描述bpf prog的结构体ctx，两条管道）。为了有权限挂载文件系统，BoesFS使用了 `clone()`来创建子进程P2，flags设置为SIGCHLD | CLONE_NEWUSER，这使得P2在创建的时候同时创建了一个user namespace。根据user namespace的机制，P2在这个user namespace中拥有全部的capability，因此P2才能够创建mount namespace以及挂载文件系统boesfs，同时，P1会成为创建user namespace的父进程。然而，由于c语言直接调用 `clone()`生成的user namespace是没有提供用户映射的，导致P2的uid和gid会默认映射为overflowuid和overflowgid（即65534和65534），也就是nobody用户和nobody用户组。在此uid和gid下，进程创建文件或创建目录等功能都是会令操作系统出现异常而无法进行的。为了让P2变回正常的进程，在P2进行创建mount namespace等操作前，BoesFS-Agent需要向P2的pid对应的uid_map和gid_map文件中写入映射（决赛中为了协调Boesfs-FaaS的开发，统一将user namespace的用户映射为合外部的当前用户一致）。而这一操作只有该user namespace的父系进程有权限，即P0和P1，同时Linux 3.9.0后非特权用户在写入gid_map前必须先设置进程对应的setgroups文件。因此最终的逻辑为：①创建P2；②P2阻塞；③P1修改P2的setgroups文件；④P1修改P2的uid_map和gid_map文件；⑤P1通知P2继续运行。clone传递的结构体参数和代码逻辑大致如下：
 
-|成员|类型|含义|
-|-|-|-|
-|argv|char **|要运行的命令解析成的参数数组|
-|ctx|ebpf_ctxtext_t *|指向进程需要用到的bpf prog的信息的结构体指针|
-|wait_pipe_fd|int *|用于P1告知P2完成映射的管道|
-|pipe_fd|int *|用于P2给P1传递信息的管道|
-|reload_fd|int|用于P2给P0传递pid的管道|
-|filename[256]|char|不可信二进制程序名，用于重新加载acl规则|
+| 成员          | 类型             | 含义                                         |
+| ------------- | ---------------- | -------------------------------------------- |
+| argv          | char **          | 要运行的命令解析成的参数数组                 |
+| ctx           | ebpf_ctxtext_t * | 指向进程需要用到的bpf prog的信息的结构体指针 |
+| wait_pipe_fd  | int *            | 用于P1告知P2完成映射的管道                   |
+| pipe_fd       | int *            | 用于P2给P1传递信息的管道                     |
+| reload_fd     | int              | 用于P2给P0传递pid的管道                      |
+| filename[256] | char             | 不可信二进制程序名，用于重新加载acl规则      |
 
 ```c
     // ....
     int flags = SIGCHLD | CLONE_NEWUSER;
     // ....
-    struct clone_args args = {argv, ctx, wait_pipe, new_pipe};
+    struct clone_args args = {argv, ctx, wait_pipe, new_pipe, reload_fd, ""};
+    if(get_filename(argv[0], args.filename))
+    {
+        perror("failed to get filename");
+        close(pipe_fd);
+        close(reload_fd);
+        goto error;
+    }
     pid_t child_pid = clone(childFunc, child_stack + STACK_SIZE, flags, &args);
     // 关闭同步管道的读端口
     close(wait_pipe[0]);
@@ -361,7 +373,7 @@ void interact() {
     waitpid(child_pid, NULL, 0);
 ```
 
-P2的逻辑在`childFunc()`中，在等待P1修改完它的uid_map和gid_map后，它才开始运行有用的逻辑。首先为了保证挂载的隔离性，P2调用了`unshare()`创建一个新的mount namespace，并且整个进程进入其中，然后将根目录设置为从属挂载。在这一步过后，该mount namespace的挂载和卸载事件都不会传播出去，从而起到了挂载隔离的效果，后续挂载boesfs文件系统时不会影响到该mount namespace之外的进程。具体逻辑大致如下：
+P2的逻辑在 `childFunc()`中，在等待P1修改完它的uid_map和gid_map后，它才开始运行有用的逻辑。首先为了保证挂载的隔离性，P2调用了 `unshare()`创建一个新的mount namespace，并且整个进程进入其中，然后将根目录设置为从属挂载。在这一步过后，该mount namespace的挂载和卸载事件都不会传播出去，从而起到了挂载隔离的效果，后续挂载boesfs文件系统时不会影响到该mount namespace之外的进程。具体逻辑大致如下：
 
 ```c
     // 等待P1关闭同步管道
@@ -370,18 +382,18 @@ P2的逻辑在`childFunc()`中，在等待P1修改完它的uid_map和gid_map后�
     mount("none", "/", NULL, MS_REC|MS_SLAVE, "");
 ```
 
-由于若用户要向文件系统传递参数，只能在调用`mount()`的时候传递。而为了一次传递所有BoesFS-in-Kernel需要的所有参数，BoesFS-Agent做了如下设计：①要让BoesFS-in-Kernel能对不可信二进制程序在挂载点下的文件操作进行检查，boesfs文件系统本身需要对bpf prog字节码的使用，因此传递的参数包括该bpf prog的文件描述符；②为了实现BoesFS-in-Kernel能够通过判断触发安全警报次数的功能杀死子进程的功能，boesfs文件系统需要得到设定的触发阈值和进程pid，因此这两项也加入参数中；③若用户要启用日志功能，那么也要告知BoesFS-in-Kernel是否使用日志功能，以及日志文件的地址（为了不使地址过长导致内核的过大开销，BoesFS限定log文件路径长度不超过64字节），因此参数中还包含以上两个参数；④由于acl模式下可能bpf prog需要使用不可信二进制程序的名字，因此也将其传递给BoesFS-in-Kernel。最终得到的参数列表如下：
+由于若用户要向文件系统传递参数，只能在调用 `mount()`的时候传递。而为了一次传递所有BoesFS-in-Kernel需要的所有参数，BoesFS-Agent做了如下设计：①要让BoesFS-in-Kernel能对不可信二进制程序在挂载点下的文件操作进行检查，boesfs文件系统本身需要对bpf prog字节码的使用，因此传递的参数包括该bpf prog的文件描述符；②为了实现BoesFS-in-Kernel能够通过判断触发安全警报次数的功能杀死子进程的功能，boesfs文件系统需要得到设定的触发阈值和进程pid，因此这两项也加入参数中；③若用户要启用日志功能，那么也要告知BoesFS-in-Kernel是否使用日志功能，以及日志文件的地址（为了不使地址过长导致内核的过大开销，BoesFS限定log文件路径长度不超过64字节），因此参数中还包含以上两个参数；④由于acl模式下可能bpf prog需要使用不可信二进制程序的名字，因此也将其传递给BoesFS-in-Kernel。最终得到的参数列表如下：
 
-|字段|类型|含义|
-|-|-|-|
-|fd|int|加载的bpf prog的文件描述符|
-|pid|pid_t|运行不可信二进制程序的进程的pid|
-|kill|int|触发安全警报次数的阈值（0为不开启该功能）|
-|log|int|是否使用日志功能（0为不开启，1为开启）|
-|logpath|char *|要写入的日志文件路径|
-|elfpath|char *|不可信二进制程序名|
+| 字段    | 类型   | 含义                                      |
+| ------- | ------ | ----------------------------------------- |
+| fd      | int    | 加载的bpf prog的文件描述符                |
+| pid     | pid_t  | 运行不可信二进制程序的进程的pid           |
+| kill    | int    | 触发安全警报次数的阈值（0为不开启该功能） |
+| log     | int    | 是否使用日志功能（0为不开启，1为开启）    |
+| logpath | char * | 要写入的日志文件路径                      |
+| elfpath | char * | 不可信二进制程序名                        |
 
-而由于要使用`execvp()`执行用户指定的不可信二进制程序，整个进程会被execvp()接管，因此运行完不可信二进制程序后的进程不具备卸载boesfs文件系统的能力。又因为boesfs文件系统引用了bpf prog字节码，而字节码在内存中划出了一段空间用于存放bpf map，如果程序结束后不卸载boesfs文件系统，它将持续引用该prog文件，从而无法释放bpf map造成资源持续占用，最终导致用户使用的资源达到上限。综上所述，BoesFS-Agent采用的解决方法是让P2再使用一次`fork()`创建一个新的进程P3，由P2自己负责挂载和卸载boesfs文件系统，P3负责运行不可信二进制程序。因为P3是P2的子进程，它们同处于一个user namespace和mount namespace下，因此保持了隔离和安全检查两项功能。P2和P3之间也使用管道进行进程同步，使P3在P2挂载完boesfs文件系统再开始运行。具体逻辑大致如下：
+而由于要使用 `execvp()`执行用户指定的不可信二进制程序，整个进程会被execvp()接管，因此运行完不可信二进制程序后的进程不具备卸载boesfs文件系统的能力。又因为boesfs文件系统引用了bpf prog字节码，而字节码在内存中划出了一段空间用于存放bpf map，如果程序结束后不卸载boesfs文件系统，它将持续引用该prog文件，从而无法释放bpf map造成资源持续占用，最终导致用户使用的资源达到上限。综上所述，BoesFS-Agent采用的解决方法是让P2再使用一次 `fork()`创建一个新的进程P3，由P2自己负责挂载和卸载boesfs文件系统，P3负责运行不可信二进制程序。因为P3是P2的子进程，它们同处于一个user namespace和mount namespace下，因此保持了隔离和安全检查两项功能。P2和P3之间也使用管道进行进程同步，使P3在P2挂载完boesfs文件系统再开始运行。具体逻辑大致如下：
 
 ```c
     elf_pid = fork();
@@ -422,9 +434,9 @@ P2完成挂载并通知P3，并关闭与P1通信的管道后使用read，通过�
 
 ```
 
-**重新加载所有正在运行的进程的acl规则**。（该部分在决赛开发阶段中完成）只有P2和P3能够在自己的mount namespace重新挂载boesfs文件系统而不影响外部的文件系统，而P3在`execvp()`后也无法接收P0的信息，则通过让P0向P2发送信号，让P2完成卸载boesfs文件系统，装载新的acl/rbac规则，重新挂载boesfs文件系统的方式进行替换。
+**重新加载所有正在运行的进程的acl规则**。（该部分在决赛开发阶段中完成）只有P2和P3能够在自己的mount namespace重新挂载boesfs文件系统而不影响外部的文件系统，而P3在 `execvp()`后也无法接收P0的信息，则通过让P0向P2发送信号，让P2完成卸载boesfs文件系统，装载新的acl/rbac规则，重新挂载boesfs文件系统的方式进行替换。
 
-P0的发送信号由`reload_list()`完成。首先判断是否为ACL/RBAC模式，如果不是则直接返回。然后获取保存进程信息链表，从头遍历每一个节点。每遍历到一个节点，Boesfs-Agent使用`kill()`对不可信二进制程序的进程发送空信号；如果发送成功，说明程序还在运行，则P0通过对应的管道发送命令给对应的P2；若发送失败，说明程序已经运行完，此时无需重新加载规则，只需要通过关闭对应的管道使P2正常退出即可。大致逻辑如下：
+P0的发送信号由 `reload_list()`完成。首先判断是否为ACL/RBAC模式，如果不是则直接返回。然后获取保存进程信息链表，从头遍历每一个节点。每遍历到一个节点，Boesfs-Agent使用 `kill()`对不可信二进制程序的进程发送空信号；如果发送成功，说明程序还在运行，则P0通过对应的管道发送命令给对应的P2；若发送失败，说明程序已经运行完，此时无需重新加载规则，只需要通过关闭对应的管道使P2正常退出即可。大致逻辑如下：
 
 ```c
     // 检查是否为ACL模式
@@ -443,7 +455,7 @@ P0的发送信号由`reload_list()`完成。首先判断是否为ACL/RBAC模式�
     }
 ```
 
-P2如果从管道中读取到信息，就会调用`reload_acl()`开始重新加载acl/rbac规则。其中P2需要传递足够的信息，以供`reload_acl()`能构造重新挂载boesfs文件系统时需要用到的字符串。`reload_acl()`中，首先使用`kill()`向P3发送`SIGSTOP`信号将它暂停，此时再卸载boesfs文件系统，P3就不会进行文件操作，防止了程序的崩溃和错过部分文件操作的安全检查。卸载boesfs文件系统后，bpf prog和bpf map的所有引用都被释放，从而从ebpf栈中释放空间。然后和一开始的准备工作一样，`reload_acl()`重新加载ebpf，并生成挂载需要的字符串，再挂载boesfs文件系统。在释放对新bpf prog和bpf map的引用后，`reload_acl()`使用`kill()`向P3发送`SIGCONT`信号使其继续进行。
+P2如果从管道中读取到信息，就会调用 `reload_acl()`开始重新加载acl/rbac规则。其中P2需要传递足够的信息，以供 `reload_acl()`能构造重新挂载boesfs文件系统时需要用到的字符串。`reload_acl()`中，首先使用 `kill()`向P3发送 `SIGSTOP`信号将它暂停，此时再卸载boesfs文件系统，P3就不会进行文件操作，防止了程序的崩溃和错过部分文件操作的安全检查。卸载boesfs文件系统后，bpf prog和bpf map的所有引用都被释放，从而从ebpf栈中释放空间。然后和一开始的准备工作一样，`reload_acl()`重新加载ebpf，并生成挂载需要的字符串，再挂载boesfs文件系统。在释放对新bpf prog和bpf map的引用后，`reload_acl()`使用 `kill()`向P3发送 `SIGCONT`信号使其继续进行。
 
 ```c
 static void reload_acl(pid_t pid, char *mount_dir, char *mount_str, char* filename, int index) {
@@ -473,9 +485,9 @@ static int childFunc(void *arg) {
 }
 ```
 
-**退出程序**。与初赛不同，决赛开发过程中，因为P2在其他功能里只有在重新载入acl/rbac规则的时候回收，因此Boesfs-Agent不能简单地通过`exit(0)`退出。在退出之前，Boesfs-Agent调用`release_list()`函数对正在运行的进程进行回收，然后再调用`exit(0)`。
+**退出程序**。与初赛不同，决赛开发过程中，因为P2在其他功能里只有在重新载入acl/rbac规则的时候回收，因此Boesfs-Agent不能简单地通过 `exit(0)`退出。在退出之前，Boesfs-Agent调用 `release_list()`函数对正在运行的进程进行回收，然后再调用 `exit(0)`。
 
-`release_list()`与`reload_acl()`类似，都是遍历链表，在遍历每个节点时，检查P3是否已经结束，若未结束，则使用`kill()`发送`SIGHUP`信号；然后通过关闭对应的管道使P2正常退出。
+`release_list()`与 `reload_acl()`类似，都是遍历链表，在遍历每个节点时，检查P3是否已经结束，若未结束，则使用 `kill()`发送 `SIGHUP`信号；然后通过关闭对应的管道使P2正常退出。
 
 ```c
     pid_list *prev_tmp, *tmp;
@@ -520,13 +532,12 @@ BoesFS-Agent支持用户提前指定参数，但要求用户指定的参数必�
 
 **BoesFS-Agent程序信息的储存与维护**。由于非交互模式只限制一个不可信二进制程序的运行，因此不需要维护那么多信息。因此BoesFS直接维护一个P0将信息传递给P1的静态结构体，该结构体中与非交互模式中P1将信息传递给P2的结构体相似，结构体如下：
 
-|成员|类型|含义|
-|-|-|-|
-|argv|char **|要运行的命令解析成的参数数组|
-|ctx|ebpf_ctxtext_t *|指向进程需要用到的bpf prog的信息的结构体指针|
-|pipe_fd|int *|用于P2给P1传递信息的管道|
-|mount_dir|char *|用户指定的挂载路径|
-
+| 成员      | 类型             | 含义                                         |
+| --------- | ---------------- | -------------------------------------------- |
+| argv      | char **          | 要运行的命令解析成的参数数组                 |
+| ctx       | ebpf_ctxtext_t * | 指向进程需要用到的bpf prog的信息的结构体指针 |
+| pipe_fd   | int *            | 用于P2给P1传递信息的管道                     |
+| mount_dir | char *           | 用户指定的挂载路径                           |
 
 **BoesFS-Agent非交互模式启动**。和交互模式类似，用户在运行启动命令后，程序会先进行初始化工作：保存工作目录（`~/.boesfs`）的路径名，并检查工作目录下是否有log文件夹，如果文件夹不存在，程序会自动创建。初始化结束后，程序将解析用户在命令行输入的参数。程序逻辑如下：
 
@@ -550,7 +561,7 @@ void non_interactive(int argc, char *argv[])
 }
 ```
 
-**运行不可信二进制程序**。BoesFS-Agent先检测用户指定的是用户自定义bpf prog模式还是ACL模式，如果是ACL模式，P0会生成需要使用的文件路径。然后P0通过bpf prog二进制程序路径，调用`ebpf_init()`（具体流程见ebpf相关接口）将相应模式下的bpf prog二进制程序加载到ebpf虚拟机中，并根据当前用户所处的模式对bpf prog中的map进行填写，填写方式和交互模式中的相同。具体逻辑大致如下：
+**运行不可信二进制程序**。BoesFS-Agent先检测用户指定的是用户自定义bpf prog模式还是ACL/RBAC模式，如果是ACL/RBAC模式，P0会生成需要使用的文件路径。然后P0通过bpf prog二进制程序路径，调用 `ebpf_init()`（具体流程见ebpf相关接口）将相应模式下的bpf prog二进制程序加载到ebpf虚拟机中，并根据当前用户所处的模式对bpf prog中的map进行填写，填写方式和交互模式中的相同。具体逻辑大致如下：
 
 ```c
     if(is_acl)
@@ -567,7 +578,7 @@ void non_interactive(int argc, char *argv[])
     else // user-defined code
 ```
 
-此后的设计与交互模式的**在后台运行不可信二进制程序**的流程基本一致，只是P1不再循环读取管道，而是调用`waitpid()`等待P2运行结束
+此后的设计与交互模式的**在后台运行不可信二进制程序**的流程基本一致，只是P1不再循环读取管道，而是调用 `waitpid()`等待P2运行结束
 
 ## ebpf相关接口
 
@@ -577,31 +588,31 @@ void non_interactive(int argc, char *argv[])
 
 BoesFS-Agent维护一个结构体ebpf_ctxtext_t来方便用户态来使用bpf prog和bpf map，该结构体如下：
 
-|字段|类型|含义|
-|-|-|-|
-|ctrl_fd|int|加载的bpf prog的文件描述符|
-|date_fd[MAX_MAPS]|int|加载的bpf map的文件描述符|
+| 字段              | 类型 | 含义                       |
+| ----------------- | ---- | -------------------------- |
+| ctrl_fd           | int  | 加载的bpf prog的文件描述符 |
+| date_fd[MAX_MAPS] | int  | 加载的bpf map的文件描述符  |
 
-BoesFS-Agent分别封装了各一个函数用于加载和卸载BoesFS-Check-Module，其中`ebpf_init()`用于加载BoesFS-Check-Module。
+BoesFS-Agent分别封装了各一个函数用于加载和卸载BoesFS-Check-Module，其中 `ebpf_init()`用于加载BoesFS-Check-Module。
 
-加载bpf prog的过程比较复杂，而内核的sample中正好提供了示例文件bpf_load.c定义了能够加载bpf prog的函数，在稍作修改使其能够识别boesfs类型后，调用`load_bpf_file()`即可。`ebpf_init()`先根据传入的路径使用`load_bpf_file()`将BoesFS-Check-Module加载进去，然后根据bpf_load.c中的数组prog_fd []和map_fd []判断是否加载成功。由于在BoesFS-Check-Module的设计中，bpf prog一定会使用使用bpf map，因此`ebpf_init()`会同时检查bpf prog和bpf map是否都至少拥有1个文件描述符。检查成功后，`ebpf_init()`会将文件描述符存入结构体ebpf_ctxtext_t中，并返回该结构体。
+加载bpf prog的过程比较复杂，而内核的sample中正好提供了示例文件bpf_load.c定义了能够加载bpf prog的函数，在稍作修改使其能够识别boesfs类型后，调用 `load_bpf_file()`即可。`ebpf_init()`先根据传入的路径使用 `load_bpf_file()`将BoesFS-Check-Module加载进去，然后根据bpf_load.c中的数组prog_fd []和map_fd []判断是否加载成功。由于在BoesFS-Check-Module的设计中，bpf prog一定会使用使用bpf map，因此 `ebpf_init()`会同时检查bpf prog和bpf map是否都至少拥有1个文件描述符。检查成功后，`ebpf_init()`会将文件描述符存入结构体ebpf_ctxtext_t中，并返回该结构体。
 
-卸载BoesFS-Check-Module较为简单，只要关闭了对各个文件描述符的引用，进程结束后就会自动释放空间。因此`ebpf_fini()`直接将传入的ebpf_ctxtext_t结构体中的所有文件描述符关闭，即卸载了BoesFS-Check-Module。
+卸载BoesFS-Check-Module较为简单，只要关闭了对各个文件描述符的引用，进程结束后就会自动释放空间。因此 `ebpf_fini()`直接将传入的ebpf_ctxtext_t结构体中的所有文件描述符关闭，即卸载了BoesFS-Check-Module。
 
 ### bpf map用户态控制封装
 
 由于BoesFS-Agent采用了ebpf_ctxtext_t结构体来维护bpf prog和bpf map，因此重新封装了内核提供的用户态操作bpf map的函数，函数如下：
 
-|函数名|作用|参数|返回值|
-|-|-|-|-|
-|int ebpf_data_next(ebpf_ctxtext_t *ctxtext, void *key, void *next, int idx)|获取bpf map的下一个key|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，next：获取的下一个key存入的地址，idx：选择的map号|成功：0；失败：-1|
-|int ebpf_data_lookup(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx)|根据key在bpf map中查找对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：获取的值存入的地址，idx：选择的map号|成功：0；失败：-1|
-|int ebpf_data_update(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx, int overwrite)|根据key在bpf map中更新对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：指向要更新的值的地址，idx：选择的map号，overwrite：是覆盖写还是非覆盖写的标志|成功：0；失败：-1|
-|int ebpf_data_delete(ebpf_ctxtext_t *ctxtext, void *key, int idx)|根据key在bpf map中查找对应的值|ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，idx：选择的map号|成功：0；失败：-1|
+| 函数名                                                                                      | 作用                           | 参数                                                                                                                                                        | 返回值            |
+| ------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| int ebpf_data_next(ebpf_ctxtext_t *ctxtext, void *key, void *next, int idx)                 | 获取bpf map的下一个key         | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，next：获取的下一个key存入的地址，idx：选择的map号                                  | 成功：0；失败：-1 |
+| int ebpf_data_lookup(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx)                | 根据key在bpf map中查找对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：获取的值存入的地址，idx：选择的map号                                          | 成功：0；失败：-1 |
+| int ebpf_data_update(ebpf_ctxtext_t *ctxtext, void *key, void *val, int idx, int overwrite) | 根据key在bpf map中更新对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，val：指向要更新的值的地址，idx：选择的map号，overwrite：是覆盖写还是非覆盖写的标志 | 成功：0；失败：-1 |
+| int ebpf_data_delete(ebpf_ctxtext_t *ctxtext, void *key, int idx)                           | 根据key在bpf map中查找对应的值 | ctxtext：指向维护bpf prog和bpf map的结构体指针，key：指向map中key的指针，idx：选择的map号                                                                   | 成功：0；失败：-1 |
 
 ### acl/rbac模式规则载入
 
-BoesFS实现了以acl/rbac模式为基础的安全访问控制，其中BoesFS-Agent中需要使用到用户提供的acl模型文件和策略文件，它们的路径分别为“~/.boesfs/acl/model/model.txt”和“~/.boesfs/acl/model/policy.txt”。该部分编写了函数`read_acl_rbac()`对这两个文件进行读取和解析。
+BoesFS实现了以acl/rbac模式为基础的安全访问控制，其中BoesFS-Agent中需要使用到用户提供的acl模型文件和策略文件，它们的路径分别为“~/.boesfs/acl/model/model.txt”和“~/.boesfs/acl/model/policy.txt”。该部分编写了函数 `read_acl_rbac()`对这两个文件进行读取和解析。
 
 model.txt是acl/rbac模型文件，它内部需要定义检查字段，规则类型和比较字段，一个model.txt的acl模型格式如下
 
@@ -638,32 +649,37 @@ e = {规则类型}
 [matchers]
 m = {比较类型}
 ```
+
 注意文件不能有多余的回车、注释等，{}中的部分可以任意使用除回车外的空白符。
-此外，在rbac模型中，rbac规则可以有0~2项，每项规则占据1行，没有填写规则时退化为acl模型（每项规则占一行，有n条规则时，`[policy_definition]`和`[policy_effect]`之间有n+1行）。
+此外，在rbac模型中，rbac规则可以有0~2项，每项规则占据1行，没有填写规则时退化为acl模型（每项规则占一行，有n条规则时，`[policy_definition]`和 `[policy_effect]`之间有n+1行）。
 
 rbac规则只实现了两类，分别为"g=_,_"和"a=_,_;_,_"。其中"g=_,_"表示比较字段中可以对主体实现rbac检查，"a=_,_;_,_"表示比较字段中可以对文件操作和参数实现rbac检查
 
 检查字段可写入4个字段，分别为"sub"、"obj"、"act"和"args"，中间用","隔开，至少写入两个字段，字段不能重复，例如
+
 ```txt
 sub, act
 ```
+
 规则类型分为两种：黑名单规则和白名单规则，其中黑名单规则对应的字符串为"e=!some(where(p.eft\==deny))"，白名单对应的字符串为"e=some(where(p.eft\==allow))"。
 
-比较类型由比较字段之间通过`&&`连接而成。比较字段分为6类，对应的字符串和比较规则如下所示：
-|字符串|比较规则|
-|-|-|
-|r.sub\==p.sub|①二进制文件名对应相等|
-|g(r.sub,p.sub)|②二进制文件名对应的角色符合条件，与①不能同时使用|
-|r.obj\==p.obj|③路径对应相等|
-|r.act\==p.act|④文件操作对应相等|
-|r.args\==p.args|⑤文件操作的参数对应相等|
-|a(r.act,p.act;r.args,p.args)|⑥文件操作和参数对应的角色符合条件，与④或⑤不能同时使用|
+比较类型由比较字段之间通过 `&&`连接而成。比较字段分为6类，对应的字符串和比较规则如下所示：
+
+| 字符串                       | 比较规则                                                 |
+| ---------------------------- | -------------------------------------------------------- |
+| r.sub\==p.sub                | ①二进制文件名对应相等                                   |
+| g(r.sub,p.sub)               | ②二进制文件名对应的角色符合条件，与①不能同时使用       |
+| r.obj\==p.obj                | ③路径对应相等                                           |
+| r.act\==p.act                | ④文件操作对应相等                                       |
+| r.args\==p.args              | ⑤文件操作的参数对应相等                                 |
+| a(r.act,p.act;r.args,p.args) | ⑥文件操作和参数对应的角色符合条件，与④或⑤不能同时使用 |
 
 事实上只有六种比较字段的组合的一部分能形成比较类型，具体可参考使用手册。
 
 以上的识别结果将被存入到acl_prog.o中的model map中，acl_prog.o将根据该结果得到安全检查的规则（**详情见BoesFS-Check-Module开发文档**）
 
 policy.txt是acl/rbac模型文件，在不使用rbac模式时，它内部只需要定义检查规则，其中一行定义一条检查规则，每条规则的格式如下：
+
 ```txt
 p, {不可信二进制程序名,} {路径名, } {文件操作, } {(参数,···), } [file/dir] , [allow/deny] 
 ```
@@ -676,18 +692,21 @@ p, {不可信二进制程序名,} {路径名, } {文件操作, } {(参数,···
 
 如果定义了"g=_,_"，policy.txt中可以定义主体角色分配规则
 主体角色分配规则的格式如下：
+
 ```txt
-g, 主体角色名, 不可信二进制程序名
+g, 不可信二进制程序名, 主体角色名
 ```
-此时检查规则中的`{不可信二进制程序名,}`应改为`{主体角色名,}`。
+
+此时检查规则中的 `{不可信二进制程序名,}`应改为 `{主体角色名,}`。
 
 如果定义了"a=_,_;_,_"，policy.txt中可以定义操作角色分配规则和检查规则
 主体角色分配规则的格式如下：
+
 ```txt
 a, 操作角色名, 文件操作, (参数,···)
 ```
-此时检查规则中的`{文件操作, } {(参数,···), }`应改为`{操作角色名,}`。
 
+此时检查规则中的 `{文件操作, } {(参数,···), }`应改为 `{操作角色名,}`。
 
 ### acl规则解析逻辑
 

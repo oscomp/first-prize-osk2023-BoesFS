@@ -15,6 +15,12 @@ const posList = [
 ];
 
 option = {
+  title: {
+    left: 'center',
+    text: 'CPU overhead of Fnproject and BoesFS-FaaS',
+    subtext: 'Under different concurrency',
+    top: '0'
+  },
   tooltip: {
     trigger: 'axis',
     axisPointer: {
@@ -22,7 +28,8 @@ option = {
     }
   },
   legend: {
-    data: ['fn', 'boesfs']
+    data: ['fn', 'boesfs'],
+    top: 70
   },
   toolbox: {
     show: true,
@@ -43,7 +50,7 @@ option = {
       axisTick: { show: false },
       data: ['0', '1', '10', '20', '40', '60', '80', '100'],
       nameGap: '30',
-      name: '每秒并发数',
+      name: '每秒触发数',
       nameLocation: 'center'
     }
   ],

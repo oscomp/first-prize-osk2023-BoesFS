@@ -1,5 +1,5 @@
 <!--
-	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAktAG7ADWesAzAAwDONJsAL4AaAWGDAckEEVQZSYAE4QA5iryLaAQwoQ-AkQPzroAE1kDMprWC1EA2jQBm0GsNg0ARsDw8nfAF0DUXkVZXNieUx8J2oPDgBSN0tYZRUACziaABYkkNJYbzBxAFtaROSo2ABjGFsIaAAZLU88HCIlAFc8YLEJHG8KCyqnPBtOxUJIgsweLUY8AEEeOhKtdVlBFK35Q3kKRd0eYYKwAE8QKZpqmzwVYEUzyoLvTrMtR4BxLRlYJy0cDw8PlSNZbA4aABGNweABMMJoHAR2QRAFYEQA2BEAdgRAA4EQBOBGQrg0AIgzDQLQlK6AcyNADIRgEJrQAOps9SNTaY1gDdIDBaNU8NByIp-LsQWdDnoTgoLldGADuuyqTT6QzAG-mgBfUsWYPazDQQXwOFJyGawTlXFzK2WXWg4Bp4a1WGx2WD2LgAOmxXFR7khHthGOxfo9kOxhJD2Oyvtg_o4eNhIYxqI4Ibx2VTsY92SjSY4Mf92R9FO2lOmMwttG8vn8TqwcrtDrrYNd7o9XDxMc9XEhkPc3bxEdg3d7_dDXGyY57feHodhidn06n2LxU97JaqO0wQTQggA3EA
+	此示例下载自 https://echarts.apache.org/examples/zh/editor.html?c=line-stack&code=PYBwLglsB2AEC8sDeBYAULWkwBsCmAXMuppmHgB5hEDkAKgBZ5YQC2zwAZrJwK7QBjSDFgBnPACcAbhAHNOwCbABi0EBOAArPENgBDaABNYAIWB5RygMoBaZXr1WaAGhKlRvAEbkqtcqLAeRVgARgAGFnZRWAEYSGheYF5RHABPZ1gIaClgAGsOQWYs2ABmMNEXN0x8TmpYGjlocglKjFgAX1c2sGBgHEgQIlQ2sgkIAHNxyVo9CggKt063fCmjIarYQz0wPSIAbRpOaBd6z3NRTgqAXS7SLFAiAHYwxdvYcbHDdZHYGrqaEoAUladzG4wY_wALMC3pgzmAeqxaECQaRYk09FkADJ6Tx4HBEMASXh4V5uHp9M4Ub53Th4ba8CSEYg_TCiPRSPAAQVEAElWHopkN2hsRW0lm0KFy5qIaaQwKkQMyGts8ONFKlUXCkkY9BJUgBxPSDHh6HDiWGbba7WAHEInGgAJgdJQdkIdAFYHQA2B2PB0ADgdAE4HeEaDcNtA9OxaIBzI0AMhGAQmtAA6mWtg0fYWOAAm2UGgtEazRoZLaqWl8zlZEVyqkZpJ6czysTgDfTQAvqSXxW9xGMLPsNsM7pgm7Qjunq0raDgsnhx1advswgA6Z4ejIhJeO72PddLkKPYO7x6QtehJclAOO3fej0lXcByF3s-Q4_XkqnjeQsIeyM_CV3QchxHU5zkuOcFUnepp2gWdLUwLYF1tZcwgDU9kJCEIMmQgND1gdDMLwvcwkhLClzCDDSJCR0r0I8iCOQx4A1IujfzuMVMCudB2gAbiAA
 	⚠ 请注意，该图表不是 Apache ECharts 官方示例，而是由用户代码生成的。请注意鉴别其内容。
 -->
 <!DOCTYPE html>
@@ -42,13 +42,16 @@
 
     option = {
   title: {
-    text: 'Invoke 30s'
+    text: 'The time of function service for Fnproject and BoesFS-FaaS',
+    subtext: 'test for 10 times continuously, invoke once in 30s',
+    left: 'center',
   },
   tooltip: {
     trigger: 'axis'
   },
   legend: {
-    data: ['fn', 'boesfs']
+    data: ['fn', 'boesfs'],
+    top: 70
   },
   grid: {
     left: '3%',
@@ -66,8 +69,7 @@
     boundaryGap: false,
     data: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
     name: '执行次数',
-    nameLocation: 'center',
-    nameGap: '20'
+    nameLocation: 'center'
   },
   yAxis: {
     type: 'value',
