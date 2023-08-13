@@ -24,11 +24,9 @@
   举例一个实际场景，一个云服务商为用户提供函数计算服务，例如神经网络训练模型，或者一些加密运算服务，这些未知的不可信代码可能还需要访问包括数据库在内的某些文件。这些大批量的不可信代码可能会是恶意代码，恶意操作服务器上的数据库或者文件。
 
   在FaaS场景中，FaaS平台负责运行开发者部署的不可信的函数服务，**需要一个高性能的、可自定义规则的、细粒度的可信沙盒运行环境来保障平台系统的安全**，使得能在FaaS 环境中安全运行非受信第三方代码，并能满足FaaS高并发，高密部署的需求。
-
 - **传统的安全方式无法较好满足现有需求**
 
   面对大批量的不可信代码的运行需求，又希望能提供一个可靠的能够保证文件安全的高性能沙盒运行环境，并且这种安全策略能够很简单的自定义实现，并且可以在进程级别控制粒度和VFS抽象对象访问粒度实现。很遗憾，传统的访问控制技术难以实现，现阶段也并不存在类似成熟项目。但BoesFS在这方面开始做探索和尝试。**BoesFS项目拟面向serverless场景创新的提供一种现有安全访问控制技术无法解决的接入需求，为Linux现有安全方案提供新的解决方案**
-
 - **eBPF技术兴起，但文件系统结合较少**
 
   eBPF由于其用户态内核态数据交互、优秀的采集监测能力以及运行时特性等优势，其已经广泛运用于网络、性能、资源监测等领域，但目前eBPF与文件方向结合较少。
@@ -37,7 +35,7 @@
 
   **本项目将eBPF、文件系统、文件访问控制模型三者结合起来，是一种以创新的角度突破传统eBPF使用的场景**。
 
-#### 2.2 **关于BoesFS**
+#### 2.2 关于BoesFS
 
 BoesFS，全称为Based on eBPF Sandboxing File System。BoesFS是一个面向最新计算场景，面向最新技术前沿，将eBPF技术和内核文件系统相融合，专注文件安全、具有优秀的细粒度访问控制能力、面向特权和非特权用户、能够提供接入多种实际运用场景的、用户使用友好的、高性能的沙盒文件系统。
 
@@ -56,9 +54,9 @@ BoesFS项目，创新的将可堆叠文件系统层WrapsFS、eBPF、ACL多种技
 
 项目更详细的介绍请参考[项目介绍文档](./Records/Docs/Task/项目介绍.md)
 
-#### 2.3 **关于BoesFS-FaaS**
+#### 2.3 关于BoesFS-FaaS
 
-BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesFS沙盒和Serverless模式结合形成的拓展衍生应用之一。基于BoesFS沙盒的轻量级FaaS平台，BoesFS-FaaS取得比基于容器的FaaS的更优秀的性能优势。BoesFS-FaaS满足FaaS场景的如下需求：
+BoesFS-FaaS是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesFS沙盒和Serverless模式结合形成的拓展衍生应用之一。基于BoesFS沙盒的轻量级FaaS平台，BoesFS-FaaS取得比基于容器的FaaS的更优秀的性能优势，并提供自定义安全检查的机制。BoesFS-FaaS满足FaaS场景的如下需求：
 
 - 高并发
 - 高密部署
@@ -74,11 +72,8 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 上图展示了BoesFS项目的组成结构，蓝色区域为BoesFS核心部分，主要包括：
 
 - ①BoesFS-in-Kernel，在内核为BoesFS项目提供诸如参数采集和传递、审计日志、非法请求拦截等功能。
-
 - ②BoesFS-Agent，基于C和Golang实现的双语言版本的BoesFS客户端，负责加载字节码，形成BoesFS沙盒环境、进程管理、用户交互等诸多功能。
-
 - ③BoesFS-Check-Module，提供基本的API导出和ACL的实现，是安全检查规则的主要逻辑。
-
 - ④Few-Motify-in-Kernel，为了能够实现BoesFS项目所需的eBPF功能，对原生Linux内核所做的必要的修改。
 
   具体详细的架构设计参考[架构设计文档](./Records/Docs/Develop/BoesFS项目架构和设计.md)。
@@ -101,19 +96,17 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 
 #### 3.1 基本目标
 
-- [x] 目标1：使用 eBPF 技术实现 serverless场景的文件系统沙盒
-
-- [x] 目标2：提供 fine-grained 的访问控制
-- [x] 目标3：允许动态 (programmatic) 的自定义安全检查
-- [x] 目标4：具备低性能开销
-- [x] 目标5：安全且高性能的FaaS环境
+- [X] 目标1：使用 eBPF 技术实现 serverless场景的文件系统沙盒
+- [X] 目标2：提供 fine-grained 的访问控制
+- [X] 目标3：允许动态 (programmatic) 的自定义安全检查
+- [X] 目标4：具备低性能开销
+- [X] 目标5：安全且高性能的FaaS环境
 
 #### 3.2 实现内容
 
 项目小组基于对赛题的解读，相关背景知识的调研，和校内导师和项目导师充分交流后，确定项目的行动项包括：
 
 - [x] **行动项1：开发环境编译**。在4.11内核版本，Debian 9发行版上编译内核，对内核做特定的定制，搭建BoesFS项目开发环境。
-
 - [x] **行动项2：BoesFS文件系统的设计与实现**。基于内核文件系统，实现可结合eBPF技术的内核驱动层BoesFS-in-Kernel，采集VFS API参数，允许模块化等。
 - [x] **行动项3：BoesFS代理端的设计与实现**。**初赛**采用熟悉的C语言快速实现用户代理层BoesFS-Agent(C)，向用户提供自定义检查的客户端。**决赛**采用Go语言进行重构BoesFS-Agent(Go)。
 - [x] **行动项4：BoesFS的eBPF支持的设计与实现**。结合eBPF技术到BoesFS文件系统，定制BoesFS项目的eBPF字节码类型和帮助函数。
@@ -121,31 +114,30 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 - [x] **行动项6：更优秀的安全审计系统实现**。增强BoesFS-in-Kernel层，添加文件请求数据采集输出，达到一定拒绝次数关闭程序的功能实现。增加Boes-Agent，实现进程运行时动态替换安全检查规则，优秀的动态性。
 - [x] **行动项7：BoesFS项目测试**。对BoesFS进行文件系统角度的文件请求测试，对BoesFS沙盒的性能测试，对BoesFS沙盒进行访问能力控制测试。
 - [x] **行动项8：BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。提供支持BoesFS沙盒环境的FaaS平台，满足自定义安全规则，高并发，高密集等FaaS需求。
-- [x] **行动项9：面向BoesFS-FaaS Platform，提供一组基本的通用的自定义访问控制策略**。提供一组基于BoesFS自定义安全检查的ACL和RBAC模式的规则文件，用以保护FaaS场景下的系统安全。
-- [x] **行动项10：BoesFS-FaaS项目测试**。对BoesFS-FaaS从FaaS服务的相关指标进行测试，并和业内和原生性能指标进行对比。
+- [X] **行动项9：BoesFS-FaaS项目测试**。对BoesFS-FaaS从FaaS服务的相关指标进行测试，并和业内和原生性能指标进行对比。
 
 #### 3.3 初赛内容
 
-* [x] 在4.11内核版本，Debian 9发行版上搭建BoesFS(Flexible)项目开发环境
-* [x] 实现4.11支持BoesFS项目模块化的实现
-* [x] 实现内核驱动层BoesFS的7个API的参数采集
-* [x] BoesFS的eBPF类型注册和帮助函数实现
-* [x] BoesFS-Agent的C语言版本快速实现
-* [x] 安全检查模块Check Module的实现，访问控制模型ACL的简单实现
-* [x] eBPF Map的设计
-* [x] BoesFS简单的文件系统性能测试
-* [x] BoesFS简单的访问控制能力测试
+* [X] 在4.11内核版本，Debian 9发行版上搭建BoesFS(Flexible)项目开发环境
+* [X] 实现4.11支持BoesFS项目模块化的实现
+* [X] 实现内核驱动层BoesFS的7个API的参数采集
+* [X] BoesFS的eBPF类型注册和帮助函数实现
+* [X] BoesFS-Agent的C语言版本快速实现
+* [X] 安全检查模块Check Module的实现，访问控制模型ACL的简单实现
+* [X] eBPF Map的设计
+* [X] BoesFS简单的文件系统性能测试
+* [X] BoesFS简单的访问控制能力测试
 
 #### 3.4 决赛内容
 
-* [x] **覆盖所有文件请求的BoesFS沙盒实现**。在BoesFS-in-Kernel，调研Linux内核全部VFS API，确定并实现内核驱动层BoesFS的20个API的参数采集。对应的，对BoesFS-Agent做了拓展和支持。初赛仅支持7个
-* [x] **完整实现BoesFS-Check-Module访问控制模型**。完善初赛的简单ACL，实现参数匹配功能，实现RBAC访问控制模型。根据上述需求，设计eBPF Map，并实现了eBPF字节码。初赛仅实现简单的ACL。
-* [x] **BoesFS-Agent双语言实践**。BoesFS-Agent(C)的Golang版本移植BoesFS-Agent(Go)的实现，Go语言便于进程管理优秀，简洁且便于后续维护，容易接入FaaS。初赛使用C语言快速开发。
-* [x] **更优秀的安全审计系统实现，动态，日志，终止**。增加Boes-Agent，实现进程运行时动态替换安全检查规则，优秀的动态性。增强BoesFS-in-Kernel层，添加文件请求数据采集输出，达到一定拒绝次数关闭程序的功能实现。初赛没有实现类似功能，或者功能实现的demo有误。
-* [x] **BoesFS系统性能优化**。使用perf定位分析系统瓶颈，BoesFS-in-Kernel的优化实现，BoesFS-Check-Module的字节码查询优化实现。初赛的性能开销为24%左右，决赛的性能开销为...左右。
-* [x] **BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。提供支持BoesFS沙盒环境的FaaS平台，满足自定义安全规则，高并发，高密集等FaaS需求。
-* [x] **BoesFS项目测试**。实现对BoesFS进行文件系统角度的文件请求测试，对BoesFS沙盒的性能测试，对BoesFS沙盒进行访问能力控制测试。初赛仅基于filebench做简单的一次测试，决赛基于多种方法filebench，内核源码压缩解压编译（extfuse和sandfs论文方法），top性能监测等多个维度展示了BoesFS项目性能。初赛功能测试仅对初赛的实现点测试，决赛的功能测试涵盖项目全部实现点。
-* [x] **BoesFS-FaaS项目测试**。对BoesFS-FaaS从FaaS服务的相关指标进行测试，并和业内和原生性能指标进行对比。
+* [X] **覆盖所有文件请求的BoesFS沙盒实现**。在BoesFS-in-Kernel，调研Linux内核全部VFS API，确定并实现内核驱动层BoesFS的20个API的参数采集。对应的，对BoesFS-Agent做了拓展和支持。初赛仅支持7个
+* [X] **完整实现BoesFS-Check-Module访问控制模型**。完善初赛的简单ACL，实现参数匹配功能，实现RBAC访问控制模型。根据上述需求，设计eBPF Map，并实现了eBPF字节码。初赛仅实现简单的ACL。
+* [X] **BoesFS-Agent双语言实践**。BoesFS-Agent(C)的Golang版本移植BoesFS-Agent(Go)的实现，Go语言便于进程管理优秀，简洁且便于后续维护，容易接入FaaS。初赛使用C语言快速开发。
+* [X] **更优秀的安全审计系统实现，动态，日志，终止**。增加Boes-Agent，实现进程运行时动态替换安全检查规则，优秀的动态性。增强BoesFS-in-Kernel层，添加文件请求数据采集输出，达到一定拒绝次数关闭程序的功能实现。初赛没有实现类似功能，或者功能实现的demo有误。
+* [X] **BoesFS系统性能优化**。使用perf定位分析系统瓶颈，BoesFS-in-Kernel的优化实现，BoesFS-Check-Module的字节码查询优化实现。初赛的性能开销为24%左右，决赛的性能开销为...左右。
+* [X] **BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。提供支持BoesFS沙盒环境的FaaS平台，满足自定义安全规则，高并发，高密集等FaaS需求。
+* [X] **BoesFS项目测试**。实现对BoesFS进行文件系统角度的文件请求测试，对BoesFS沙盒的性能测试，对BoesFS沙盒进行访问能力控制测试。初赛仅基于filebench做简单的一次测试，决赛基于多种方法filebench，内核源码压缩解压编译（extfuse和sandfs论文方法），top性能监测等多个维度展示了BoesFS项目性能。初赛功能测试仅对初赛的实现点测试，决赛的功能测试涵盖项目全部实现点。
+* [X] **BoesFS-FaaS项目测试**。对BoesFS-FaaS从FaaS服务的相关指标进行测试，并和业内和原生性能指标进行对比。
 * [ ] **更多使用方向和应用场景的探索的进行时**。在探索未来展望，比如有在开展网络和设备保护的调研和学习。
 
 #### 3.5 未来展望
@@ -158,41 +150,59 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 
 项目实现目标上的完成情况如下：
 
-| 实现内容 | 完成情况 | 说明                                                         |
-| -------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 目标1    | 全部完成 | ①结合eBPF技术和可堆叠文件系统，实现了覆盖全部Linux VFS的函数请求（20个API）的沙盒文件系统，BoesFS-in-Kernel。 |
-| 目标2    | 全部完成 | ①主体上，该文件系统沙盒能实现进程级别的细粒度访问控制。<br />②客体上，实现在VFS最底层对象(dentry等)级别的细粒度上对文件请求进行访问控制。 |
+| 实现内容 | 完成情况 | 说明                                                                                                                                                                                                  |
+| -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 目标1    | 全部完成 | ①结合eBPF技术和可堆叠文件系统，实现了覆盖全部Linux VFS的函数请求（20个API）的沙盒文件系统，BoesFS-in-Kernel。                                                                                        |
+| 目标2    | 全部完成 | ①主体上，该文件系统沙盒能实现进程级别的细粒度访问控制。<br />②客体上，实现在VFS最底层对象(dentry等)级别的细粒度上对文件请求进行访问控制。                                                           |
 | 目标3    | 全部完成 | ①支持三种自定义模式：原生字节码、ACL模式、RBAC模式。（均支持参数匹配）<br />②支持两种代理模式：提供交互和非交互两种模式。<br />③支持完全动态性。即使沙盒程序正在运行，也能进行安全检查规则的切换。 |
-| 目标4    | 全部完成 | ①对BoesFS进行多维度的性能测试，BoesFS的性能开销仅在5%-7%以内。 |
-| 目标5 | 全部完成 | ① 实现了以BoesFS沙盒为函数运行环境的BoesFS-FaaS，支持自定义安全规则。<br />②对BoesFS-FaaS进行并发测试，满足高性能，高并发，高密部署的FaaS需求。 |
+| 目标4    | 全部完成 | ①对BoesFS进行多维度的性能测试，BoesFS的性能开销仅在5%-7%以内。                                                                                                                                       |
+| 目标5    | 全部完成 | ① 实现了以BoesFS沙盒为函数运行环境的BoesFS-FaaS，支持自定义安全规则。<br />②对BoesFS-FaaS进行并发测试，满足高性能，高并发，高密部署的FaaS需求。                                                     |
 
-项目实现内容上的完成情况如下：
+项目实现内容上，
 
-| 实现内容 | 对应目标            | 完成情况 | 说明                                                                     |
-| -------- | ------------------- | -------- | ------------------------------------------------------------------------ |
-| 行动项1  | 目标1               | 完成     | 项目开发环境的搭建，难点在于BoesFS对应的内核定制与编译                   |
-| 行动项2  | 目标1、目标2、目标4 | 部分完成 | 设计好了整个驱动层，实现了其中7个常用VFS API的采集，                     |
-| 行动项3  | 目标3               | 完成     | 基本实现BoesFS客户端完整功能                                             |
-| 行动项4  | 目标1、目标3        | 完成     | 定制了BoesFS项目所需要的eBPF类型和帮助函数                               |
-| 行动项5  | 目标3               | 部分完成 | 完成基于ACL的eBPF字节码检查模块实现                                      |
-| 行动项6  | 目标3               | 部分完成 | 实现了审计日志和关闭异常进程，但关闭异常进程存在问题                     |
-| 行动项7  | 目标3               | 部分完成 | 实现了大部分Go的重构工作，但还没完整跑起来                               |
-| 行动项8  | 目标4               | 部分完成 | 完成了简单的性能测试，遇到待解决的性能问题，还没结合serverless场景       |
-| 行动项9  | 目标2               | 部分完成 | 设计了访问控制测试方法，完成了简单的访问控制测试，还没结合serverless场景 |
-| 行动项10 | 目标1               | 待完成   |                                                                          |
-| 行动项11 | 目标1               | 待完成   | 基于实现的BoesFS可以接入更多的实际运用场景                               |
+| 实现内容 | 完成情况 | 说明                                                         |
+| -------- | -------- | ------------------------------------------------------------ |
+| 行动项1  | 完成     | 项目开发环境的搭建，难点在于BoesFS对应的内核定制与编译。     |
+| 行动项2  | 完成     | 设计好了整个驱动层，阅读和调研了VFS所有API，确定和实现了20个VFS API的沙盒，覆盖全部VFS接口。 |
+| 行动项3  | 完成     | 实现了两语言版本的BoesFS-Agent，并将BoesFS-Agent（Go）成功接入FaaS。 |
+| 行动项4  | 完成     | 注册了新类型的eBPF字节码，实现项目字节码需求。               |
+| 行动项5  | 完成     | 实现支持ACL、RBAC、参数匹配的eBPF字节码，设计了model map，dir map，file map，args map四种eBPF Map。 |
+| 行动项6  | 完成     | 实现完全动态，数据采集输出，关闭异常进程功能。               |
+| 行动项7  | 完成     | 对BoesFS进行了多维度的性能测试，filebench文件系统测试，实际场景下的性能测试。对BoesFS完成功能测试、访问能力控制测试。 |
+| 行动项8  | 完成     | 实现了基于BoesFS沙盒的FaaS平台。                             |
+| 行动项9  | 完成     | 根据FaaS场景的需求，对BoesFS-FaaS平台进行了多维度测试。      |
 
-### *五、测试结果
+### 五、测试结果
 
-（待添加：功能测试、访问能力控制测试、威胁模型与规则、perf性能优化分析）
+#### 5.1 BoesFS功能测试
 
-#### 5.1 BoesFS文件系统测试
+BoesFS沙盒功能测试的主要测试点如下：
+
+- 正确拦截VFS所有文件请求
+- ACL模式自定义安全规则
+- RBAC模式自定义安全规则
+- 支持参数匹配
+- 支持运行时动态替换规则
+
+我们针对不同的测试点，编写了系列测试用例，对BoesFS预期实现的访问控制功能进行了测试，测试结果如下：
+
+| 测试用例     | 主要测试点                 | 通过情况 |
+| ------------ | -------------------------- | -------- |
+| 基础测试     | ACL模式和VFS操作拦截正确性 | PASS     |
+| 动态替换测试 | 动态替换规则的正确性       | PASS     |
+| 参数测试     | 拦截设定的参数正确性       | PASS     |
+| rbac基础测试 | 主体RBAC模式正确性         | PASS     |
+| rbac参数测试 | 客体及参数RBAC模式正确性   | PASS     |
+
+BoesFS实现了项目目标预期的全部功能。关于BoesFS功能测试的测试样例和更详细的测试结果请参考：[BoesFS功能测试文档](./Records/Docs/Develop/BoesFS功能测试文档.md)
+
+#### 5.2 BoesFS文件系统测试
 
 对比native(EXT4)和BoesFS环境，基于filebench分别进行了文件系统测试，得到如下测试结果。
 
-##### 5.1.1 流操作指标分析
+##### 5.2.1 不同文件请求分析
 
-比较每种流操作的每秒流操作数的差异，对于不同的流操作，BoesFS的开销均在5%附近。
+比较每种文件请求的每秒流操作数的差异，对于不同的文件请求，BoesFS的开销均在5%附近。
 
 ![](./Records/Docs/images/BoesFS性能测试/each-flow2.png)
 
@@ -209,7 +219,7 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 | writefile      | 2892.1         | 2746.8        | 5.02%   |
 | createfile     | 2892.3         | 2747          | 5.02%   |
 
-##### 5.1.2 总体平均指标分析
+##### 5.2.2 总体平均指标分析
 
 在性能指标的选择上，我们考虑如下三个性能测试指标：
 
@@ -225,7 +235,7 @@ BoesFS-FaaS Platform是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesF
 
 ![](./Records/Docs/images/BoesFS性能测试/average-frequency.png)
 
-|                         |   native   |   boesfs   | 开销  |
+|                        |   native   |   boesfs   | 开销 |
 | :---------------------: | :--------: | :--------: | :---: |
 | 平均每秒流操作数(ops/s) | 37595.5051 | 35711.3798 | 5.01% |
 
@@ -237,7 +247,7 @@ native平均每秒流操作数为 37595.5051 ops/s，boesfs的为35711.3798 ops/
 
 ![](./Records/Docs/images/BoesFS性能测试/average-bandwidth.png)
 
-|                  | native | boesfs | 开销  |
+|                  | native | boesfs | 开销 |
 | :--------------: | :----: | :----: | :---: |
 | 平均IO带宽(mb/s) | 775.55 | 736.74 | 5.01% |
 
@@ -249,9 +259,9 @@ native平均IO带宽为775.55mb/s，boesfs的为736.74mb/s。BoesFS的开销约�
 
 ![](./Records/Docs/images/BoesFS性能测试/average-time.png)
 
-|                            | native | boesfs | 开销  |
+|                            | native | boesfs | 开销 |
 | :------------------------: | :----: | :----: | :---: |
-| 平均流操作响应时间(ms/ops) |  5.69  |   6    | 5.48% |
+| 平均流操作响应时间(ms/ops) |  5.69  |   6   | 5.48% |
 
 native平均流操作响应时间为5.69ms/ops，boesfs为6ms/ops。BoesFS的开销约在5.48%。
 
@@ -267,7 +277,7 @@ native平均流操作响应时间为5.69ms/ops，boesfs为6ms/ops。BoesFS的开
 
 平均流操作响应时间、平均每秒流操作数、平均IO带宽3个指标，损耗均为5%上下。
 
-#### 5.2 BoesFS性能测试
+#### 5.3 BoesFS性能测试
 
 对比native(EXT4)和BoesFS环境，基于Linux 4.19内核源码的压缩、解压、编译（tiny）的三种实际大IO量的场景下，分别进行了性能测试，得到如下测试结果。
 
@@ -277,9 +287,9 @@ native平均流操作响应时间为5.69ms/ops，boesfs为6ms/ops。BoesFS的开
 
 ![tar](./Records/Docs/images/BoesFS性能测试/tar.png)
 
-|               | native | boesfs | 开销  |
+|              | native | boesfs | 开销 |
 | :-----------: | :----: | :----: | :---: |
-| 平均耗时(sec) | 82.31  | 87.23  | 5.98% |
+| 平均耗时(sec) | 82.31 | 87.23 | 5.98% |
 
 native环境的平均耗时为82.31s，boesfs环境的平均耗时为87.23s，两者的耗时均值均值上下有较小的波动，计算得到的开销为5.98%。
 
@@ -289,7 +299,7 @@ native环境的平均耗时为82.31s，boesfs环境的平均耗时为87.23s，�
 
 ![tar](./Records/Docs/images/BoesFS性能测试/untar.png)
 
-|               | native | boesfs | 开销  |
+|              | native | boesfs | 开销 |
 | :-----------: | :----: | :----: | :---: |
 | 平均耗时(sec) |  9.13  |  9.67  | 5.91% |
 
@@ -301,7 +311,7 @@ native环境的平均耗时为9.13s，boesfs环境的平均耗时为9.67s，两�
 
 ![tar](./Records/Docs/images/BoesFS性能测试/make.png)
 
-|               | native | boesfs | 开销  |
+|              | native | boesfs | 开销 |
 | :-----------: | :----: | :----: | :---: |
 | 平均耗时(sec) |  7.44  |  7.95  | 6.85% |
 
@@ -313,9 +323,9 @@ native环境的平均耗时为7.44s，boesfs环境的平均耗时为7.95s，两�
 
 ![总](./Records/Docs/images/BoesFS性能测试/real_workload.png)
 
-|                     | native | boesfs | 开销  |
+|                    | native | boesfs | 开销 |
 | :-----------------: | :----: | :----: | :---: |
-|  压缩平均耗时(sec)  | 82.31  | 87.23  | 5.98% |
+|  压缩平均耗时(sec)  | 82.31 | 87.23 | 5.98% |
 | 解压缩平均耗时(sec) |  9.13  |  9.67  | 5.91% |
 |  编译平均耗时(sec)  |  7.44  |  7.95  | 6.85% |
 
@@ -331,7 +341,7 @@ native环境的平均耗时为7.44s，boesfs环境的平均耗时为7.95s，两�
 
 关于BoesFS文件系统测试和BoesFS性能测试的更详细内容请参考：[BoesFS性能测试文档](./Records/Docs/Develop/BoesFS性能测试文档-决赛.md)
 
-#### 5.3 BoesFS-FaaS响应与性能测试
+#### 5.4 BoesFS-FaaS响应与性能测试
 
 FaaS场景下通常需要满足如下需求：
 
@@ -345,39 +355,39 @@ FaaS场景下通常需要满足如下需求：
 
 ① 单个函数部署的时间
 
-② 单个函数服务的时间
+② 单个函数服务响应的时间
 
 ③ 高并发条件下的资源消耗
 
-##### 5.3.1 单个函数部署的时间
+##### 5.4.1 单个函数部署的时间
 
 ![](./Records/Docs/images/性能测试/Deploy.png)
 
 可以看到基于docker的fnproject在第一次部署时，必须拉取和构建docker镜像，耗时很高，为74.223s。后续第二次部署时，也要4.136s。而boesfs-faas无需docker镜像，只需动态安装boesfs内核模块，能实现实时交付。
 
-##### 5.3.2 单个函数服务的时间
+##### 5.4.2 单个函数服务响应的时间
 
-![](./Records/Docs/images/性能测试/Invoke 5s.png)
+![img](./Records/Docs/images/性能测试/Invoke-5s.png)
 
-|          | boesfs-faas | fnproject | 时间开销降低 |
-| -------- | ----------- | --------- | ------------ |
-| 冷启动   | 0.096s      | 0.737s    | 87.0%        |
-| 热启动   | 0.011s      | 0.036s    | 69.4%        |
-| 平均响应 | 0.0196s     | 0.106s    | 81.5%        |
+|                     | boesfs-faas | fnproject | 时间开销降低 |
+| ------------------- | ----------- | --------- | ------------ |
+| 冷启动耗时(sec)     | 0.096       | 0.737     | 87.0%        |
+| 热启动平均耗时(sec) | 0.011s      | 0.034     | 67.6%        |
+| 平均耗时(sec)       | 0.0196s     | 0.106s    | 81.5%        |
 
 当触发间隔为5s时，第一次均为冷启动，后续均为热启动。冷启动boesfs-faas只需0.096s，fnproject需要0.737s，降低87.0%。从第二次往后均为热启动，平均热启动boesfs-faas只需0.011s，fnproject需要0.034s，降低67.6%。总体上，10次平均响应时间，boesfs为0.0196s，fnproject为0.106s，降低81.5%。
 
 总体上，触发时间为5s时，第一次冷启动，后续热启动，boesfs-faas的响应速度均快于fnproject。
 
-![](./Records/Docs/images/性能测试/Invoke 60s.png)
+![img](./Records/Docs/images/性能测试/Invoke-60s.png)
 
-|                | boesfs-faas | fnproject | 时间开销降低 |
-| -------------- | ----------- | --------- | ------------ |
-| 冷启动平均响应 | 0.091s      | 0.991s    | 90.8%        |
+|                     | boesfs-faas | fnproject | 时间开销降低 |
+| ------------------- | ----------- | --------- | ------------ |
+| 冷启动平均耗时(sec) | 0.091       | 0.991     | 90.8%        |
 
 当触发间隔为60s时，fnproject和boesfs-faas均处于冷启动状态。总体上，触发间隔为60s时，只考虑冷启动，boesfs-faas的响应速度快于fnproject。时间平均开销降低90.8%。
 
-##### 5.3.3 高并发条件下的资源消耗
+##### 5.4.3 高并发条件下的资源消耗
 
 ![](./Records/Docs/images/性能测试/cpu.png)
 
@@ -389,7 +399,7 @@ FaaS场景下通常需要满足如下需求：
 
 关于BoesFS-FaaS响应和性能测试的更详细内容请参考：[BoesFS-FaaS性能测试文档](./Records/Docs/Develop/BoesFS-FaaS测试文档.md)
 
-#### *BoesFS访问能力控制测试
+#### 5.5 BoesFS访问能力控制测试
 
 ![](./images/访问控制测试结果.png)
 
@@ -403,15 +413,13 @@ FaaS场景下通常需要满足如下需求：
 
 [演示视频链接](https://pan.baidu.com/s/1FXMIoRfOeiXZFixS8hBpUQ?pwd=90qh)
 
-### *七、项目文档 / BoesFS Pages
+### 七、项目文档 / BoesFS Pages
 
-#### *初赛文档PDF
+#### 决赛文档PDF
 
-[BoesFS设计开发文档（初赛）](./BoesFS设计开发文档（初赛）.pdf)
+[BoesFS设计开发文档（决赛）](./BoesFS设计开发文档（决赛）.pdf)
 
-#### *BoesFS Pages
-
-
+#### BoesFS Pages
 
 - 1 项目索引
 
@@ -451,14 +459,14 @@ FaaS场景下通常需要满足如下需求：
     - [4.3.4 Few-Motify-in-Kernel模块设计和开发文档](./Records/Docs/Develop/Few-Motify-in-Kernel开发文档.md)
     - [4.3.5 BoesFS-FaaS模块设计和开发文档](./Records/Docs/Develop/BoesFS-FaaS开发文档.md)
 - 5 BoesFS项目测试
-  - [*5.1 BoesFS功能测试文档](./Records/Docs/Develop/BoesFS功能测试文档.md)
+
+  - [5.1 BoesFS功能测试文档](./Records/Docs/Develop/BoesFS功能测试文档.md)
   - [5.2 BoesFS性能测试文档](./Records/Docs/Develop/BoesFS性能测试文档-决赛.md)
   - [5.3 BoesFS-FaaS测试文档](./Records/Docs/Develop/BoesFS-FaaS测试文档.md)
-  - [*5.4 BoesFS-perf分析文档](./Records/Docs/Develop/BoesFS-perf分析文档.md)
-  - [*5.5 BoesFS规则能力展示](./Records/Docs/Develop/BoesFS规则能力展示.md)
-  - [*5.6 BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
-
-- [*6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)
+  - [5.4 BoesFS-perf分析文档](./Records/Docs/Develop/BoesFS-perf分析文档.md)
+  - [5.5 BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
+  - [5.6 BoesFS规则能力](./Records/Docs/Develop/BoesFS规则能力.md)
+- [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)
 - [7 BoesFS项目开发过程遇到的困难](./Records/Docs/Develop/BoesFS项目开发遇到的困难.md)
 
 ### *八、目录索引

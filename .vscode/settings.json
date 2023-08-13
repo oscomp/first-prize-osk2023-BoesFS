@@ -33,6 +33,8 @@
         "stdio.h": "c",
         "optional": "c",
         "system_error": "c",
-        "ebpf_helper.h": "c"
+        "ebpf_helper.h": "c",
+        "sstream": "c",
+        "*.tcc": "c"
     }
 }

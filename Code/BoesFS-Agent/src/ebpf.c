@@ -562,10 +562,12 @@ int read_acl_rbac(ebpf_ctxtext_t *ctx, char *model_file, char *policy_file, char
 					tmp_aa = tmp_aa->next;
 					if(!strcmp(p, tmp_aa->role))
 					{
+						args_op_val = SETVALID(args_op_val, tmp_aa->op);
+						if(tmp_aa->args_hash == 0)
+							continue;
 						flag = 1;
 						args_key = hash_uint32(hash_uint32(tmp_aa->op) + hash_str(policy_key));
 						args_val = tmp_aa->args_hash;
-						args_op_val = SETVALID(args_op_val, tmp_aa->op);
 						map_idx = 3;
 						ebpf_data_update(ctx, (void *)&args_key, (void *)&args_val, map_idx, 1);
 					}

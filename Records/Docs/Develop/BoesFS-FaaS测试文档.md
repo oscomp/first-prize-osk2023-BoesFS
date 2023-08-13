@@ -147,7 +147,7 @@ def handler(ctx, data: io.BytesIO = None):
 
 总体上，触发时间为5s时，第一次冷启动，后续热启动，boesfs-faas的响应速度均快于fnproject。
 
-![](../images/性能测试/Invoke 5s.png)
+![img](../images/性能测试/Invoke-5s.png)
 
 |            | boesfs-faas | fnproject | 时间开销降低 |
 | ---------- | ----------- | --------- | ------------ |
@@ -161,7 +161,7 @@ def handler(ctx, data: io.BytesIO = None):
 
 总体上，触发间隔为30s时，boesfs-faas的响应速度快于fnproject。
 
-![](../images/性能测试/Invoke 30s.png)
+![img](../images/性能测试/Invoke-30s.png)
 
 #### 4.2.3 触发间隔60s
 
@@ -169,7 +169,7 @@ def handler(ctx, data: io.BytesIO = None):
 
 总体上，触发间隔为60s时，只考虑冷启动，boesfs-faas的响应速度快于fnproject。时间平均开销降低90.8%。
 
-![](../images/性能测试/Invoke 60s.png)
+![img](../images/性能测试/Invoke-60s.png)
 
 |                | boesfs-faas | fnproject | 时间开销降低 |
 | -------------- | ----------- | --------- | ------------ |
