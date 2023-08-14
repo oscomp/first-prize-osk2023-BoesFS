@@ -10,14 +10,7 @@ struct kmem_cache *dir_node_cache = 1;
 //  如 /lmn , 返回 lmn + len = 3
 static const char *divide_name(const char *path,int *name_len)
 {
-    // printk("============== divide_name start path %s==============\n",path);
-
     *name_len = 0;
-    // int len = strlen(path);
-    // if(len == 0){
-    //     return NULL;
-    // }
-    //  never reach
     //  corner case : NULL. 
     if(*path == '\0'){
         *name_len = 0;
@@ -33,33 +26,25 @@ static const char *divide_name(const char *path,int *name_len)
     //  normal case : " /ab/cdef/hjk/lmn "
     const char *start_idx = path+1;
     const char *cur_idx = path+1;
-    while(*cur_idx != '\0')
-    {
-        if(*cur_idx != '/')
-        {
+    while(*cur_idx != '\0') {
+        if(*cur_idx != '/') {
            ++(*name_len);
            ++cur_idx; 
-        }
-        else
-        {
+        } else {
             break;
         }
     }
 
-    // printk("============== divide_name end ========================\n");
-
     return start_idx;
 }
+
 
 
 //  寻找node的指向的红黑树的名为tmp_name的子节点, 没有则返回NULL. name_len : tmp_name长度. 不包含 '\0'. 
 //  不会查询node节点本身
 static struct dir_node* rb_find(struct dir_node *node,const char *tmp_name,int name_len)
 {
-    //  struct Node *child = node->children[tmp_name];
-    //  return child;
     //  遍历node节点的 指向的 子红黑树
-    // printk("rb tree root %p %s ; target %s %d\n", node,node->val,tmp_name,name_len);
     //  never happened
     if(node == NULL) {
         printk(KERN_ERR "rb_find never happened node == null\n");
@@ -71,26 +56,24 @@ static struct dir_node* rb_find(struct dir_node *node,const char *tmp_name,int n
     while (cur_node) {                                      //  struct Node *child = node->children[tmp_name];
         //  子节点 t
         struct dir_node *t = container_of(cur_node, struct dir_node, conn);
-        // printk("cur dir node val = %s ; val_len = %d\n",t->val,t->val_len);
         int res = strncmp(tmp_name,t->val,max(name_len,t->val_len));
         if (res < 0) {
                 cur_node = cur_node->rb_left;
         } else if (res > 0) {
             cur_node = cur_node->rb_right;
         } else {
-            // printk("found!!\n");
             return t;                                   //  return child
         }
     }
-    // printk("not found!!\n");
     return NULL;
 }
+
+
 
 //  在字节码调用query , 返回path对应的节点
 //  从dir_tree_root指向的dummy root作为根节点开始遍历
 struct dir_node *query_dir_tree(struct dir_node* dir_tree_root,const char *path)
 {
-    // printk("=============query_dir_tree start==========\n");
     //  corner case
     if(path == NULL) 
         return NULL;
@@ -104,7 +87,6 @@ struct dir_node *query_dir_tree(struct dir_node* dir_tree_root,const char *path)
     //  所以 root 不能指向有意义的节点，而是应该指向一个dummy root. dummy root之后再指向有意义的节点
     while(tmp_name && (*tmp_name)!='\0')                            //  假设n轮. 最后一轮从这里退出
     {
-        // printk("query_dir_tree tmp_name %s\n",tmp_name);
         tmp_name = divide_name(tmp_name,&tmp_len);          //  n轮加在一起 复杂度最坏 O(256)
         last = cur;                                         //  record the prev node
         cur = rb_find(cur,tmp_name,tmp_len);                //  n轮加在一起 复杂度最坏 O(n*(m*logm*256)).  假设每层m个节点 
@@ -117,17 +99,12 @@ struct dir_node *query_dir_tree(struct dir_node* dir_tree_root,const char *path)
         // printk("query dir found %s %d %d %d!\n",cur->val,cur->rule.valid,cur->rule.allow,cur->rule.deny);
         last = cur;
     } else {        
-        // if(last == dir_tree_root) {
-        //     last = NULL;
-        // }
         if(last == dir_tree_root) {
             // printk("query dir not found %s! return root '/' as default , allow %d deny %d\n",path,last->rule.allow,last->rule.deny);
         } else {
             // printk("query dir not found %s! return parent %s as default\n",path,last->val);
         }
     }
-
-    // printk("=============query_dir_tree end==========\n");
 
     //  最终找到的最深父目录节点.
     return last;                                         
@@ -170,12 +147,12 @@ static int rb_insert(struct dir_node *node, struct dir_node *data , int tmp_len)
 
 
 
+
 //  在dir tree中插入新目录规则的node. 并再插入的过程中构造不存在的中间节点. 
     //  path即为node.val = /root/home/boes/a/b
     //  rule为node.rule. 注意rule.valid = 1
 int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t rule)
 {
-    // printk("=================== insert_dir_tree start=================\n");
 
     struct dir_node *cur = dir_tree_root;
     const char *tmp_name = path;
@@ -185,8 +162,6 @@ int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t r
     {
         struct dir_node *parent = cur;
         tmp_name = divide_name(tmp_name,&tmp_len);
-        // printk("insert_dir_tree tmp name %s tmp_len = %d\n",tmp_name,tmp_len);
-        // pr_info("tmp_name = %s , tmp_len = %d\n",tmp_name,tmp_len);
         if(*tmp_name == '/' && tmp_len == 1) {
             cur = dir_tree_root;
         } else {
@@ -206,20 +181,13 @@ int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t r
             if (last) {
                 memcpy(&node->rule,&rule,sizeof(rule));     //  copy rule       //  user传入的rule.valid需要是1
                 node->rule.valid = 1;                       //  rule.valid = 1. 告知字节码 这个节点里存储的规则是有效的，valid = 0则代表该目录并没有定义规则，应当采用默认行为。
-                // printk("rule.deny = %d\n",rule.deny);
             } else {
                 memset(&node->rule,0,sizeof(node->rule));   //  否则置0
             }
-            // pr_info("name = %s , node->rule.valid = %d\n",tmp_name,node->rule.valid);
             //  包含了 insert 根节点（parent为空）的情况
             if(rb_insert(parent,node,tmp_len)) {
                 //  cur 指向node. 下一轮继续向下遍历
                 cur = node;
-                // if(last) {
-                //     printk("target node %s insert successfully!\n",tmp_name);
-                // } else {
-                //     printk("path node %s insert successfully!\n",tmp_name);
-                // }
             } else {
                 // printk("%s node alreay exists. insert failed\n",tmp_name);
             }
@@ -246,8 +214,6 @@ int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t r
         tmp_name += tmp_len;
     }
 
-    // printk("=================== insert_dir_tree end=================\n");
-
     return TRUE;
 }   
 
@@ -255,14 +221,12 @@ int insert_dir_tree(struct dir_node* dir_tree_root,const char *path , policy_t r
 struct dir_node * init_dir_tree_root(void)
 {
     struct dir_node * dir_tree_root =  (struct dir_node*) kmem_cache_alloc(dir_node_cache,GFP_KERNEL);
-    // printk("init_dir_tree_root dir_tree_root %p\n",dir_tree_root);
     dir_tree_root->sub_root = RB_ROOT;
     memcpy(dir_tree_root->val,"/",sizeof("/"));
     dir_tree_root->val_len = 1;
     dir_tree_root->rule.valid = 0;
     dir_tree_root->rule.allow = 0;
     dir_tree_root->rule.deny = 0;
-    // printk("init dir tree root as %s",dir_tree_root->val);
     return dir_tree_root;
 }
 
@@ -299,13 +263,11 @@ int destroy_dir_tree(struct dir_node* dir_tree_root)
             t_bkn.dn = t_dn;
             kfifo_in(&bf.queue,&t_bkn,sizeof(struct bkfifo_node));    
         }
-        // printk("destroy node %s\n",top_bkn.dn->val);
         //  释放dir_tree节点
         kmem_cache_free(dir_node_cache,top_bkn.dn);
     }
     //  释放kfifo
     kfifo_free(&bf.queue);
 
-    // printk("destroy dir tree successfully\n");
     return TRUE;
 }

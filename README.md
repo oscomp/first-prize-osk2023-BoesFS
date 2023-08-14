@@ -65,6 +65,8 @@ BoesFS-FaaS是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesFS沙盒�
 - 自定义的动态安全检查
 - 低的性能开销
 
+具体详细的BoesFS-FaaS设计请参考[BoesFS-FaaS开发文档](./Records/Docs/Develop/BoesFS-FaaS开发文档.md)。
+
 #### 2.4 BoesFS架构简述
 
 ![BoesFS](./images/BoesFS架构.png)
@@ -191,8 +193,8 @@ BoesFS沙盒功能测试的主要测试点如下：
 | 基础测试     | ACL模式和VFS操作拦截正确性 | PASS     |
 | 动态替换测试 | 动态替换规则的正确性       | PASS     |
 | 参数测试     | 拦截设定的参数正确性       | PASS     |
-| rbac基础测试 | 主体RBAC模式正确性         | PASS     |
-| rbac参数测试 | 客体及参数RBAC模式正确性   | PASS     |
+| RBAC基础测试 | 主体RBAC模式正确性         | PASS     |
+| RBAC参数测试 | 客体及参数RBAC模式正确性   | PASS     |
 
 BoesFS实现了项目目标预期的全部功能。关于BoesFS功能测试的测试样例和更详细的测试结果请参考：[BoesFS功能测试文档](./Records/Docs/Develop/BoesFS功能测试文档.md)
 

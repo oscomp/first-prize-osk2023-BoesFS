@@ -1,6 +1,16 @@
 # BoesFS功能测试文档
 
-## 1 测试情况总述
+## 1 测试概述
+
+BoesFS沙盒功能测试的主要测试点如下：
+
+- 正确拦截VFS所有文件请求
+- ACL模式自定义安全规则
+- RBAC模式自定义安全规则
+- 支持参数匹配
+- 支持运行时动态替换规则
+
+我们针对不同的测试点，编写了系列测试用例，对BoesFS预期实现的访问控制功能进行了测试，测试结果如下：
 
 | 测试用例     | 主要测试点                 | 通过情况 |
 |-|-|-|
@@ -10,23 +20,79 @@
 | RBAC基础测试 | 主体RBAC模式正确性         | PASS     |
 | RBAC参数测试 | 客体及参数RBAC模式正确性   | PASS     |
 
-## 2 测试方法说明
+BoesFS实现了项目目标预期的全部功能。
+
+## 2 测试方法
 
 测试脚本大致分为三个部分：具体系统调用测试函数、单文件测试函数与总体测试函数。下面分别进行叙述。
 
 具体系统调用测试函数有统一的模板，接收一个Inode对象，里面有文件名、使用bitmap存储的文件权限等一系列内容，如果函数执行测试过程中出现了PermissionError，则判定该操作被成功拦截，如果没有Exception则说明操作执行成功，这两种情况下，需要对Inode中的文件权限进行判断，判定结果与预期结果是否一致，如果不一致则向上级代码抛出AssertionError，如果出现其他错误，则说明程序遇到其他问题，这时直接向上级代码抛出错误即可。
 
-![](../images/BoesFS功能测试/测试脚本1.png)
+```python
+    # 对文件进行测试
+    files = {
+        "lookup.txt": genMask(ACCESS_LOOKUP, ACCESS_OPEN, ACCESS_READ, ACCESS_WRITE, ACCESS_UNLINK),
+        "open.txt": genMask(ACCESS_OPEN, ACCESS_READ, ACCESS_WRITE),
+        "read.txt": genMask(ACCESS_READ),
+        "write.txt": genMask(ACCESS_WRITE),
+        "unlink.txt": genMask(ACCESS_UNLINK),
+        "dir/test.txt": genMask(ACCESS_WRITE, ACCESS_UNLINK),
+        "canAll.txt": 0,
+        "wrunlink.txt": genMask(ACCESS_WRITE, ACCESS_UNLINK),
+        "/root/test.txt": 0xFF,
+    }
+    for f, mask in files.items():
+        success = runCases(Inode(f, mask, True), fileFuncs, logger) and success
+
+    # 对目录进行测试
+    success = runCases(Inode("mkdir", genMask(ACCESS_MKDIR), True), [assert_rmdir, assert_mkdir], logger) and success
+    success = runCases(Inode("rmdir", genMask(ACCESS_RMDIR), True), [assert_mkdir, assert_rmdir], logger) and success
+
+    # 输出测试结果
+    if success:
+        logger.error(f"========== ALL TEST PASSED ==========")
+    else:
+        logger.error(f"========== SOME TEST FAILED ==========")
+```
 
 一般来说，每一个文件都需要测试不止一个系统调用，这时就需要遍历该文件的所有测试函数，将测试结果进行输出，并对测试结果进行判断，如果报AssertionError则说明测试结果不正确。
 
-![](../images/BoesFS功能测试/测试脚本2.png)
+```python
+def runCases(inode: Inode, funcs: list, logger: logging.Logger):
+    success = True
+    for f in funcs:
+        try:
+            f(inode, logger)
+        except AssertionError:
+            success = False
+            logger.error(f"----[FAILED] access {inode.name} {f.__name__}")
+    if success:
+        logger.error(f"[SUCCESS] {inode.name} test case passed")
+    else:
+        logger.error(f"[FAILED] {inode.name} test case failed")
+    return success
+```
 
 总的测试脚本包括了设置文件及其权限，并对每个文件运行对应的测试脚本。这里以基础测试为例，脚本中先是将需要测试的文件都写入了一个字典中，并对应的使用genMask函数和宏定义设置文件的具体权限（使用bitmap存储），最后只需要将测试函数作为列表，与文件属性Inode一起传入runCases函数即可，最后会根据各个测试是否均成功，输出对应的测试结果
 
-![](../images/BoesFS功能测试/测试脚本3.png)
+```python
+def assert_write(inode: Inode, logger: logging.Logger):
+    try:
+        print(os.path.join(cwd, inode.name))
+        f = open(os.path.join(cwd, inode.name), 'w')
+        f.write('a')
+        f.close()
+    except PermissionError:
+        assert not (inode.canAccess(ACCESS_WRITE) and inode.canAccess(ACCESS_OPEN) and inode.canAccess(ACCESS_LOOKUP))
+        logger.info(f"write {inode.name} fail")
+    else:
+        assert inode.canAccess(ACCESS_WRITE)
+        logger.info(f"write {inode.name} success")
+```
 
-## 3 基础测试
+## 3 测试结果
+
+### 3.1 基础测试
 
 基础测试主要负责测试各个基础vfs操作是否可以正确拦截，以及沙盒整体的权限是否正常。下面逐个介绍基础测试中的各个部分。
 
@@ -69,7 +135,7 @@ p,  /home/boes/gofs/testCases/temp/dir , unlink, dir,deny
 
 ![](../images/BoesFS功能测试/基础测试结果5.jpg)
 
-## 4 reload测试
+### 3.2 动态替换测试
 
 reload测试主要负责测试重加载规则功能的正确性，并在重加载前后分别检查对应的文件权限，确保加载前后的文件权限分别与设定的两个规则文件一致。
 
@@ -94,7 +160,7 @@ reload后：
 
 ![](../images/BoesFS功能测试/reload结果2.jpg)
 
-## 5 参数测试
+### 3.3 参数测试
 
 参数测试主要负责测试拦截特定vfs操作参数的正确性。设置了link操作和read操作的测试样例，read系统调用测试多种星号与参数的组合，针对每条规则，都尽量测试拦截成功与不成功的情况，多方位测试参数匹配与不匹配情况下，boesfs是否可以正确拦截。
 
@@ -107,7 +173,7 @@ p, /home/boes/gofs/testCases/temp/read3.txt , link, (/home/boes/gofs/testCases/t
 
 ![](../images/BoesFS功能测试/arg测试结果.jpg)
 
-## 6 rbac测试
+### 3.4 rbac测试
 
 rbac分为主体与参数两个测试，这两个测试是在前面几个测试的基础上，改写为rbac方法，测试rbac分组的各种条件，包括一参多组、一组多参及其组合情况等多种情况，尽量做到测试的多方面覆盖。
 

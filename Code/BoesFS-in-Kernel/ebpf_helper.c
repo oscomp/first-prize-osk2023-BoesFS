@@ -95,15 +95,6 @@ BPF_CALL_3(bpf_boesfs_read_args, int, type , void * , dst , void * , src)
 
 		if(unlikely(ret < 0))
 			goto err;
-		// {
-		// 	printk("||||||||||| after path debug start |||||||||||||||\n");
-		// 	int d = 0;
-		// 	for(;d<PATH_MAX_SUPP;++d){
-		// 		printk("a - %c",p_dst->path[d]);
-		// 	}
-		// 	printk("||||||||||| after path debug end |||||||||||||||\n");
-		// }
-
 	} 
 
 	else if(type == BOESFS_MKNOD) {
@@ -227,7 +218,7 @@ static char* skipelem(char *path)
         *ed = '/';
         return path;
     } else {
-        //  printf("never reach!\n");
+        //  printk("never reach!\n");
     }
     return path;
 }
@@ -263,7 +254,6 @@ BPF_CALL_4(bpf_boesfs_acl_dfs_path,struct boesfs_args *, ctx,void *,path,struct 
 	//  去掉最后一级目录	
 	skipelem(parent);
 
-	// printk("ebpf helper : parent : %s!\n",parent);
 
 	//  找到最深父目录节点
 	dfs_parent = query_dir_tree(root,parent);
@@ -355,16 +345,6 @@ BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir
 			printk(KERN_ERR "i = %d\n");
 			break;
 		}
-		// printk("i = %d path %s\n",i,d->path);
-		// printk("insert %s allow %d deny %d!\n",d->path,d->rule.allow,d->rule.deny);
-		// {
-		// 	printk("++++++++++++debug start++++++++++++");
-		// 	int k = 0;
-		// 	for(;k<PATH_MAX_SUPP;++k){
-		// 		printk("%c",d->path[k]);
-		// 	}
-		// 	printk("++++++++++++debug ed++++++++++++");
-		// }
 
 		if(insert_dir_tree(root,d->path,d->rule) != TRUE){
 			ret = -1;
@@ -372,8 +352,6 @@ BPF_CALL_3(bpf_boesfs_build_dir_tree,struct boesfs_args *, ctx,struct line* ,dir
 		}
 	}
 
-
-	// printk("bpf_boesfs_build_dir_tree succeed ret = %d!!\n",ret);
 
 out:
 	return ret;
