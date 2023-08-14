@@ -663,7 +663,7 @@ int boesfs_kill(pid_t pid){
 
 ### 修改用户资源限制的实现
 
-S在Linux的设计上，会对进程的使用资源进行限制（resource limit，即rlimit）。rlimit又包括soft limit和hard limit，且满足soft limit <= hard limit。只有特权进程才能提高自身的hard limit值。其他普通进程只能降低hard limit值。
+在Linux的设计上，会对进程的使用资源进行限制（resource limit，即rlimit）。rlimit又包括soft limit和hard limit，且满足soft limit <= hard limit。只有特权进程才能提高自身的hard limit值。其他普通进程只能降低hard limit值。
 
 | rlimit类型 | 描述                     |
 | ---------- | ------------------------ |
@@ -810,7 +810,7 @@ int reset_user_limits(void){
         int		len;
         int		offset;
     }read_boesfs_args_t;
-
+  
       ...
     //  union统一起来. 便于is_valid_access检测内存访问越界.
     typedef union args{
@@ -898,9 +898,9 @@ int reset_user_limits(void){
         } else {
             ...
         }
-
+  
         return ret;
-
+  
         err:
             memset(dst,0,sz);
             return ret;
@@ -950,7 +950,7 @@ int reset_user_limits(void){
         //  ... check ...
         return ret
     }
-
+    
     static const struct bpf_func_proto bpf_boesfs_build_dir_tree_proto = {
         .func		= bpf_boesfs_build_dir_tree,
         .gpl_only	= true,
@@ -978,7 +978,7 @@ int reset_user_limits(void){
         }
         return ret;
     }
-
+    
     static const struct bpf_func_proto bpf_boesfs_destroy_dir_tree_proto = {
         .func		= bpf_boesfs_destroy_dir_tree,
         .gpl_only	= true,
@@ -1018,7 +1018,7 @@ int reset_user_limits(void){
             ...
         return ret;
     } 
-
+  
     static const struct bpf_func_proto bpf_boesfs_acl_dfs_path_proto = {
         .func		= bpf_boesfs_acl_dfs_path,
         .gpl_only	= true,
@@ -1046,14 +1046,14 @@ int reset_user_limits(void){
         struct rb_root sub_root;         //  指向子树的根节点 root = RB_ROOT. dir_node 自身并不是子红黑树的根节点，只是有一个子红黑树根节点的指针（入口）; 其实就像定义成C++的map一样，这里是指向map的入口，供该节点进去查找，而非map中的红黑树本身的根节点。这个sub_root就指向子树的rb_node conn. sub root 和 子红黑树保持联系
         struct rb_node conn;             //  作为父节点的孩子, 与父目录保持连接, 使得父目录可以索引到该节点. conn 与父目录和同级的兄弟保持联系.
     }dir_node_t;
-
+    
     //  both for user and kernel
     typedef struct policy{
         int valid;                 //  1 : 该节点存储的规则有效 ; 0 : 该节点存储的规则无效.         用户使用的policy_t定义不变.
         uint32_t allow;            //  allow bitmap
         uint32_t deny;             //  deny bitmap
     }policy_t;
-
+    
     //  dir_tree的实现借助于kernel提供的红黑树接口
     //  include/linux/rbtree.h
     struct rb_node{
@@ -1061,7 +1061,7 @@ int reset_user_limits(void){
         struct rb_node *rb_right;
         struct rb_node *rb_left;
     }__attribute__((aligned(sizeof(long))));
-
+    
     struct rb_root {
     	struct rb_node *rb_node;
     };
@@ -1479,11 +1479,11 @@ int reset_user_limits(void){
             goto free_prog;
         ...
     }
-
+    
     static int find_prog_type(enum bpf_prog_type type, struct bpf_prog *prog)
     {
         struct bpf_prog_type_list *tl;
-
+    
         list_for_each_entry(tl, &bpf_prog_types, list_node) {
             if (tl->type == type) {
                 prog->aux->ops = tl->ops;
@@ -1491,7 +1491,7 @@ int reset_user_limits(void){
                 return 0;
             }
         }
-
+    
         return -EINVAL;
     }
     ```

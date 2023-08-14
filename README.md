@@ -108,14 +108,14 @@ BoesFS-FaaS是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesFS沙盒�
 
 项目小组基于对赛题的解读，相关背景知识的调研，和校内导师和项目导师充分交流后，确定项目的行动项包括：
 
-- [x] **行动项1：开发环境编译**。在4.11内核版本，Debian 9发行版上编译内核，对内核做特定的定制，搭建BoesFS项目开发环境。
-- [x] **行动项2：BoesFS文件系统的设计与实现**。基于内核文件系统，实现可结合eBPF技术的内核驱动层BoesFS-in-Kernel，采集VFS API参数，允许模块化等。
-- [x] **行动项3：BoesFS代理端的设计与实现**。**初赛**采用熟悉的C语言快速实现用户代理层BoesFS-Agent(C)，向用户提供自定义检查的客户端。**决赛**采用Go语言进行重构BoesFS-Agent(Go)。
-- [x] **行动项4：BoesFS的eBPF支持的设计与实现**。结合eBPF技术到BoesFS文件系统，定制BoesFS项目的eBPF字节码类型和帮助函数。
-- [x] **行动项5：BoesFS的eBPF字节码的设计与实现**。结合eBPF的限制和特性，设计**eBPF字节码**，实现ACL和RBAC两种访问控制模型，支持20个VFS API，支持API参数匹配，为自定义安全规则提供支持。设计**eBPF Map**，根据上述需求以及优化逻辑，设计内核字节码BoesFS-Check-Module和BoesFS-Agent的交互数据结构eBPF Maps。
-- [x] **行动项6：更优秀的安全审计系统实现**。增强BoesFS-in-Kernel层，添加文件请求数据采集输出，达到一定拒绝次数关闭程序的功能实现。增加Boes-Agent，实现进程运行时动态替换安全检查规则，优秀的动态性。
-- [x] **行动项7：BoesFS项目测试**。对BoesFS进行文件系统角度的文件请求测试，对BoesFS沙盒的性能测试，对BoesFS沙盒进行访问能力控制测试。
-- [x] **行动项8：BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。提供支持BoesFS沙盒环境的FaaS平台，满足自定义安全规则，高并发，高密集等FaaS需求。
+- [X] **行动项1：开发环境编译**。在4.11内核版本，Debian 9发行版上编译内核，对内核做特定的定制，搭建BoesFS项目开发环境。
+- [X] **行动项2：BoesFS文件系统的设计与实现**。基于内核文件系统，实现可结合eBPF技术的内核驱动层BoesFS-in-Kernel，采集VFS API参数，允许模块化等。
+- [X] **行动项3：BoesFS代理端的设计与实现**。**初赛**采用熟悉的C语言快速实现用户代理层BoesFS-Agent(C)，向用户提供自定义检查的客户端。**决赛**采用Go语言进行重构BoesFS-Agent(Go)。
+- [X] **行动项4：BoesFS的eBPF支持的设计与实现**。结合eBPF技术到BoesFS文件系统，定制BoesFS项目的eBPF字节码类型和帮助函数。
+- [X] **行动项5：BoesFS的eBPF字节码的设计与实现**。结合eBPF的限制和特性，设计**eBPF字节码**，实现ACL和RBAC两种访问控制模型，支持20个VFS API，支持API参数匹配，为自定义安全规则提供支持。设计**eBPF Map**，根据上述需求以及优化逻辑，设计内核字节码BoesFS-Check-Module和BoesFS-Agent的交互数据结构eBPF Maps。
+- [X] **行动项6：更优秀的安全审计系统实现**。增强BoesFS-in-Kernel层，添加文件请求数据采集输出，达到一定拒绝次数关闭程序的功能实现。增加Boes-Agent，实现进程运行时动态替换安全检查规则，优秀的动态性。
+- [X] **行动项7：BoesFS项目测试**。对BoesFS进行文件系统角度的文件请求测试，对BoesFS沙盒的性能测试，对BoesFS沙盒进行访问能力控制测试。
+- [X] **行动项8：BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。提供支持BoesFS沙盒环境的FaaS平台，满足自定义安全规则，高并发，高密集等FaaS需求。
 - [X] **行动项9：BoesFS-FaaS项目测试**。对BoesFS-FaaS从FaaS服务的相关指标进行测试，并和业内和原生性能指标进行对比。
 
 #### 3.3 初赛内容
@@ -162,17 +162,17 @@ BoesFS-FaaS是一个接入BoesFS沙盒的轻量级FaaS平台，是BoesFS沙盒�
 
 项目实现内容上，
 
-| 实现内容 | 完成情况 | 说明                                                         |
-| -------- | -------- | ------------------------------------------------------------ |
-| 行动项1  | 完成     | 项目开发环境的搭建，难点在于BoesFS对应的内核定制与编译。     |
-| 行动项2  | 完成     | 设计好了整个驱动层，阅读和调研了VFS所有API，确定和实现了20个VFS API的沙盒，覆盖全部VFS接口。 |
-| 行动项3  | 完成     | 实现了两语言版本的BoesFS-Agent，并将BoesFS-Agent（Go）成功接入FaaS。 |
-| 行动项4  | 完成     | 注册了新类型的eBPF字节码，实现项目字节码需求。               |
-| 行动项5  | 完成     | 实现支持ACL、RBAC、参数匹配的eBPF字节码，设计了model map，dir map，file map，args map四种eBPF Map。 |
-| 行动项6  | 完成     | 实现完全动态，数据采集输出，关闭异常进程功能。               |
+| 实现内容 | 完成情况 | 说明                                                                                                                  |
+| -------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| 行动项1  | 完成     | 项目开发环境的搭建，难点在于BoesFS对应的内核定制与编译。                                                              |
+| 行动项2  | 完成     | 设计好了整个驱动层，阅读和调研了VFS所有API，确定和实现了20个VFS API的沙盒，覆盖全部VFS接口。                          |
+| 行动项3  | 完成     | 实现了两语言版本的BoesFS-Agent，并将BoesFS-Agent（Go）成功接入FaaS。                                                  |
+| 行动项4  | 完成     | 注册了新类型的eBPF字节码，实现项目字节码需求。                                                                        |
+| 行动项5  | 完成     | 实现支持ACL、RBAC、参数匹配的eBPF字节码，设计了model map，dir map，file map，args map四种eBPF Map。                   |
+| 行动项6  | 完成     | 实现完全动态，数据采集输出，关闭异常进程功能。                                                                        |
 | 行动项7  | 完成     | 对BoesFS进行了多维度的性能测试，filebench文件系统测试，实际场景下的性能测试。对BoesFS完成功能测试、访问能力控制测试。 |
-| 行动项8  | 完成     | 实现了基于BoesFS沙盒的FaaS平台。                             |
-| 行动项9  | 完成     | 根据FaaS场景的需求，对BoesFS-FaaS平台进行了多维度测试。      |
+| 行动项8  | 完成     | 实现了基于BoesFS沙盒的FaaS平台。                                                                                      |
+| 行动项9  | 完成     | 根据FaaS场景的需求，对BoesFS-FaaS平台进行了多维度测试。                                                               |
 
 ### 五、测试结果
 
@@ -471,15 +471,26 @@ FaaS场景下通常需要满足如下需求：
 - [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)
 - [7 BoesFS项目开发过程遇到的困难](./Records/Docs/Develop/BoesFS项目开发遇到的困难.md)
 
-### *八、目录索引
+### 八、目录索引
 
 ```shell
 .
 ├── Code # 项目代码
+│   ├── BoesFS-Agent # BoesFS客户端C语言代码
+│   ├── BoesFS-Check-Module # BoesFS安全检查规则代码
+│   ├── BoesFS-in-Kernel # BoesFS内核模块代码
+│   ├── Few-Motify-in-Kernel # BoesFS修改内核文件的少量代码
+│   ├── BoesFS-FaaS # BoesFS的FaaS功能代码
+│   └── test # 测试代码
 ├── LICENSE
 ├── README.md
 ├── Records # 比赛过程中的所有记录文件
 │   ├── Docs # 开发文档、项目管理文档、笔记和总结
+│   │   ├── images
+│   │   ├── Develop # 开发文档
+│   │   ├── Note # 项目笔记和总结
+│   │   ├── Task # 项目管理文档
+│   │   └── README.md
 │   ├── Meeting-Minutes # 会议纪要
 │   ├── QA # 问题和回答
 │   ├── README.md

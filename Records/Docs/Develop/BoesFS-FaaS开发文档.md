@@ -660,7 +660,7 @@ func (s *Server) bindHandlers(ctx context.Context) {
 }
 ```
 
-触发调用函数handleFnInvokeCall，最终调用到fnInvoke函数，然后最终交付给agent端负责整个函数计算实例的处理操作
+触发调用函数handleFnInvokeCall，最终调用到fnInvoke函数，然后最终交付给agent端负责整个函数计算实例的处理操作。
 
 ```go
 func (s *Server) fnInvoke(resp http.ResponseWriter, req *http.Request, app *models.App, fn *models.Fn, trig *models.Trigger) error {

@@ -2,6 +2,10 @@
 
 ## BoesFS项目安装方法
 
+### 非FaaS部分安装
+
+#### 源码的编译
+
 在通过git clone下载完BoesFS项目后，进入到目录中，在目录下执行以下命令以安装整个BoesFS项目。
 
 ```shell
@@ -16,23 +20,25 @@ cd Code
 ```
 
 当选择参数为1时，脚本会自动编译BoesFS-in-Kernel模块。
-当选择参数为2时，脚本会自动编译BoesFS-Agent模块。
-当选择参数为3时，脚本会自动编译BoesFS-Check-Module模块，并将其中的bpf prog文件复制到BoesFS-Agent中供其使用。
+当选择参数为2时，脚本会自动编译BoesFS-Agent模块，并将其中的ACL/RBAC模型和规则文件复制到工作目录`~/.boesfs/`中使用。
+当选择参数为3时，脚本会自动编译BoesFS-Check-Module模块，并将其中的bpf prog文件复制到工作目录`~/.boesfs/`中使用。
 
-## BoesFS-in-Kernel的安装
+安装完毕后，可以在任意地方使用boesfs命令启动BoesFS-Agent
 
-BoesFS-in-Kernel是以内核模块的形式运行的，因此在使用BoesFS-Agent前，应该先把BoesFS-in-Kernel装载入模块中，装载命令如下：
+#### BoesFS-in-Kernel的安装
+
+BoesFS-in-Kernel是以内核模块的形式运行的，因此在使用BoesFS-Agent前，应该先把BoesFS-in-Kernel装载入模块中。注意，装载内核模块需要管理员root权限，装载命令如下：
 
 ```shell
-sudo insmod ./BoesFS-in-Kernel/boesfs.ko user={用户名},limit={内存锁大小}
+insmod ./BoesFS-in-Kernel/boesfs.ko user={用户名},limit={内存锁大小}
 ```
 
-其中用户名应该填入当前的用户名，内存锁大小是为了控制用户有足够的空间加载bpf prog，建议为128或以上。
+其中用户名应该填入要修改内存锁的用户名，内存锁大小是为了控制用户有足够的空间加载bpf prog，建议为128或以上。
 
-也可以通过修改in.sh，再运行的方式来装载BoesFS-in-Kernel，装载命令为：
+也可以通过修改Code目录下的`install.sh`，再运行的方式来装载BoesFS-in-Kernel，装载命令为：
 
 ```shell
-sh in.sh
+./install.sh
 ```
 
 ---
@@ -40,7 +46,7 @@ sh in.sh
 注意：使用BoesFS-Agent一定要先检查是否已经装载了BoesFS-in-Kernel，如果未装载，BoesFS-Agent无法将bpf prog加载使用，检查命令如下：
 
 ```shell
-sudo lsmod
+lsmod
 ```
 
 如果模块中存在boesfs，如下图所示，则已装载BoesFS-in-Kernel
@@ -51,6 +57,18 @@ sudo lsmod
 
 > 此外，初次装载后需要重新登陆，使内存锁的修改生效
 
+### FaaS部分安装
+
+> FaaS部分的运行依赖于非FaaS部分，在运行BoesFS-FaaS前必须先安装非FaaS部分
+
+首先要进入`源码路径/Code/BoesFS-FaaS`目录下，使用`install.sh`即可一键安装，安装命令为：
+
+```shell
+./install.sh
+```
+
+安装完毕后，可以在任意地方使用boes命令对BoesFS-FaaS进行操作。
+
 ## BoesFS-Agent使用
 
 > 使用前前先检查是否已装载BoesFS-in-Kernel
@@ -59,18 +77,14 @@ BoesFS-Agent分为交互模式和非交互模式，下面将分别列出使用�
 
 ### 交互模式（interactive mode）
 
-该模式下，启动后会出现一个交互页面，可以不断与界面交互来运行并检查不可信二进制程序。启动前请先进入BoesFS-Agent目录：
-
-```shell
-cd BoesFS-Agent
-```
+该模式下，启动后会出现一个交互页面，可以不断与界面交互来运行并检查不可信二进制程序。
 
 #### 启动命令
 
 启动交互模式的命令非常简单，它需要用户不指定各种参数来运行安装后生成boesfs二进制程序，启动命令如下：
 
 ```shell
-./boesfs
+boesfs
 ```
 
 #### 使用说明
@@ -78,7 +92,7 @@ cd BoesFS-Agent
 启动后可以看到以下菜单
 ![菜单](../images/使用手册/菜单.png)
 
-菜单中提供了8个选项，分别为：
+菜单中提供了9个选项，分别为：
 
 1）设置ebpf prog程序的使用模式
 2）设置运行不可信二进制程序时BoesFS的挂载目录
@@ -110,11 +124,7 @@ cd BoesFS-Agent
 
 ### 非交互模式（interactive mode）
 
-该模式下，启动后不再出现一个交互页面，不可信二进制程序将在前台运行，并输出结果在命令行中。启动前请先进入BoesFS-Agent目录：
-
-```shell
-cd BoesFS-Agent
-```
+该模式下，启动后不再出现一个交互页面，不可信二进制程序将在前台运行，并输出结果在命令行中。
 
 #### 启动命令
 
@@ -130,7 +140,7 @@ cd BoesFS-Agent
 
 **-d**为必选参数，需要指定boesfs文件系统要挂载到的目录，后续bpf prog对参数的检查只会针对该目录下的路径进行检查。
 
-**-u**为可选参数，选择该参数后，BoesFS-Agent将进入用户自定义bpf prog模式，需要指定bpf prog二进制程序的**绝对**路径在-u后，在开始运行二进制程序时，BoesFS-Agent将会以该bpf程序作为检查规则对二进制程序的文件操作行为进行检查。否则，BoesFS-Agent将进入acl/rbac模型控制模式，BoesFS-Agent将直接读取工作目录（~/.boesfs/acl/model）下的model.txt和policy.txt文件，解析文件中定义的ACL模型和策略作为检查规则，并读取~/.boesfs/acl/prog目录下的acl_prog.o作为bpf prog二进制文件对二进制程序的文件操作行为进行检查。
+**-u**为可选参数，选择该参数后，BoesFS-Agent将进入用户自定义bpf prog模式，需要指定bpf prog二进制程序的**绝对**路径在-u后，在开始运行二进制程序时，BoesFS-Agent将会以该bpf程序作为检查规则对二进制程序的文件操作行为进行检查。否则，BoesFS-Agent将进入acl/rbac模型控制模式，BoesFS-Agent将直接读取工作目录（`~/.boesfs/acl/model`）下的model.txt和policy.txt文件，解析文件中定义的ACL模型和策略作为检查规则，并读取`~/.boesfs/acl/prog`目录下的acl_prog.o作为bpf prog二进制文件。
 
 **-v**为可选参数，在加上该参数时，BoesFS-Agent将在运行二进制程序前在命令行界面中打印出运行不可信二进制程序前的准备工作信息。
 
@@ -144,9 +154,9 @@ cd BoesFS-Agent
 
 ### 修改用户自定义模式的规则
 
-如果要修改用户自定义模式的bpf prog，非交互模式下需要自己提供字节码文件（一般为.o格式），然后在-u后加上该文件的绝对路径；交互模式下只需要修改~/.boesfs/prog目录下的user_prog.c，再重新选择一次用户自定义模式即可
+如果要修改用户自定义模式的bpf prog，非交互模式下需要自己提供字节码文件（一般为.o格式），然后在-u后加上该文件的绝对路径；交互模式下需要将字节码放在~/.boesfs/prog目录下，并命名为user_prog.o，再重新选择一次用户自定义模式即可
 
-如果要修改检查规则（即bpf prog中bpf map的内容），非交互模式下需要到non_interact.c文件第302行的if(){}中修改代码，交互模式下需要到interact.c文件第319行的else{}中修改代码；然后重新安装BoesFS-Agent，提供的bpf map操作函数如下：
+如果要修改检查规则（即bpf prog中bpf map的内容），非交互模式下需要到non_interact.c文件第294行的if(){}中修改代码，交互模式下需要到interact.c文件第435行的else{}中修改代码；然后重新安装BoesFS-Agent，提供的bpf map操作函数如下：
 
 | 函数名                                                                                      | 作用                           | 参数                                                                                                                                                        | 返回值            |
 | ------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
@@ -157,7 +167,7 @@ cd BoesFS-Agent
 
 ### 修改acl/rbac模式的规则
 
-如果要修改acl/rbac模式下的检查规则，只需修改~/.boesfs/acl/model/model.txt和~/.boesfs/acl/model/policy.txt
+如果要修改acl/rbac模式下的检查规则，只需修改`~/.boesfs/acl/model/model.txt`和`~/.boesfs/acl/model/policy.txt`
 
 ---
 
@@ -221,7 +231,7 @@ sub, act
 | r.args\==p.args              | ⑤文件操作的参数对应相等                                 |
 | a(r.act,p.act;r.args,p.args) | ⑥文件操作和参数对应的角色符合条件，与④或⑤不能同时使用 |
 
-事实上只有六种比较字段的组合的一部分能形成比较类型，分别为：
+事实上只有六种比较字段的组合的一部分能形成比较类型，分别为：①③，①④，②④，①③④，②③④，③④，①③④⑤，②③④⑤，③④⑤，①③⑥，②③⑥和③⑥
 
 ---
 
@@ -280,6 +290,68 @@ a, 操作角色名, 文件操作, (参数,···)
 |  statfs  | 允许或禁止statfs操作 |
 |  fsync  |  允许或禁止fsync操作  |
 | default |  允许或禁止所有操作  |
+
+## BoesFS-FaaS使用
+
+> 使用前前先检查是否已装载BoesFS-in-Kernel，并且python3是否已安装fdk库
+
+### 启动FaaS服务
+
+任意用户在任意目录下均可以使用boes命令，启动命令如下：
+
+```shell
+boes start
+```
+
+启动服务后该命令行被boesserver占用
+
+### 部署函数
+
+在任意目录下都能初始化工作目录，初始化的命令如下：
+
+```shell
+boes init --runtime <语言> <项目名>
+```
+
+运行后会在当前目录下生成一个工作目录，目录名即项目名。目前BoesFS-FaaS实现了python函数的部署，则工作目录中初始有3个文件，分别为：
+
+![faas](../images/使用手册/faas.png)
+
+用户可以在`func.py`中编写需要自定义的函数。
+
+在编写完函数后，还需要把函数部署到app中，否则无法被调用。创建app的命令为：
+
+```shell
+boes create app <app名>
+```
+
+要把函数部署到app中，需要在工作目录下，执行以下命令：
+
+```shell
+boes deploy --app <app名> --local
+```
+
+此时函数已部署成功
+
+### 查看函数
+
+想要查看app中布置的函数时，可以使用命令：
+
+```shell
+boes list functions <app名>
+```
+
+执行后命令行会显示出函数的详细信息
+
+### 运行函数
+
+任何能够连接到部署BoesFS-FaaS的机器都能通过curl命令运行部署的函数，运行命令为：
+
+```shell
+curl -X "POST" -H "Content-Type: application/json" [-d <参数> ] http://<机器ip>:8080/invoke/<函数ID>
+```
+
+其中`-d`指定的参数是json格式的，机器ip为部署BoesFS-FaaS的机器ip地址，函数ID可以通过查看函数得到。运行函数后，函数会返回自定义的运行结果给运行者。
 
 ## 规则示例
 
