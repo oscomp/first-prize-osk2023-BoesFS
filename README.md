@@ -13,53 +13,53 @@
 
 项目实现目标上的完成情况如下：
 
-| 实现内容                                               | 完成情况 | 说明                                                         |
-| ------------------------------------------------------ | -------- | ------------------------------------------------------------ |
-| 目标1：使用 eBPF 技术实现 serverless场景的文件系统沙盒 | 全部完成 | ①结合eBPF技术和可堆叠文件系统，实现了覆盖全部Linux VFS的函数请求（20个API）的沙盒文件系统，BoesFS-in-Kernel。 |
-| 目标2：提供 fine-grained 的访问控制                    | 全部完成 | ①主体上，该文件系统沙盒能实现进程级别的细粒度访问控制。<br />②客体上，实现在VFS最底层对象(dentry等)级别的细粒度上对文件请求进行访问控制。 |
+| 实现内容                                               | 完成情况 | 说明                                                                                                                                                                                                  |
+| ------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 目标1：使用 eBPF 技术实现 serverless场景的文件系统沙盒 | 全部完成 | ①结合eBPF技术和可堆叠文件系统，实现了覆盖全部Linux VFS的函数请求（20个API）的沙盒文件系统，BoesFS-in-Kernel。                                                                                        |
+| 目标2：提供 fine-grained 的访问控制                    | 全部完成 | ①主体上，该文件系统沙盒能实现进程级别的细粒度访问控制。<br />②客体上，实现在VFS最底层对象(dentry等)级别的细粒度上对文件请求进行访问控制。                                                           |
 | 目标3：允许动态 (programmatic) 的自定义安全检查        | 全部完成 | ①支持三种自定义模式：原生字节码、ACL模式、RBAC模式。（均支持参数匹配）<br />②支持两种代理模式：提供交互和非交互两种模式。<br />③支持完全动态性。即使沙盒程序正在运行，也能进行安全检查规则的切换。 |
-| 目标4：具备低性能开销                                  | 全部完成 | ①对BoesFS进行多维度的性能测试，BoesFS的性能开销仅在5%-7%以内。 |
-| 目标5：安全且高性能的FaaS环境                          | 全部完成 | ① 实现了以BoesFS沙盒为函数运行环境的BoesFS-FaaS，支持自定义安全规则。<br />②对BoesFS-FaaS进行并发测试，满足高性能，高并发，高密部署的FaaS需求。 |
+| 目标4：具备低性能开销                                  | 全部完成 | ①对BoesFS进行多维度的性能测试，BoesFS的性能开销仅在5%-7%以内。                                                                                                                                       |
+| 目标5：安全且高性能的FaaS环境                          | 全部完成 | ① 实现了以BoesFS沙盒为函数运行环境的BoesFS-FaaS，支持自定义安全规则。<br />②对BoesFS-FaaS进行并发测试，满足高性能，高并发，高密部署的FaaS需求。                                                     |
 
 在决赛阶段的工作包括：
 
-* [x] **覆盖所有文件请求的BoesFS沙盒实现**。
+* [X] **覆盖所有文件请求的BoesFS沙盒实现**。
 
 区域赛：7 API 的沙盒
 
 决赛：覆盖整个 VFS 的 20 个
 
-* [x] **完整实现BoesFS-Check-Module访问控制模型**。
+* [X] **完整实现BoesFS-Check-Module访问控制模型**。
 
 区域赛：简单 ACL
 
 决赛：ACL、参数匹配、RBAC
 
-* [x] **BoesFS-Agent双语言实践**。
+* [X] **BoesFS-Agent双语言实践**。
 
 区域赛：C 语言快速上手
 
 决赛：C 语言和 Go 语言双版本维护，Go做FaaS接入
 
-* [x] **更优秀的安全审计系统实现，动态，日志，终止**。
+* [X] **更优秀的安全审计系统实现，动态，日志，终止**。
 
 区域赛：无动态性
 
 决赛：完全动态、文件请求审计、记录拒绝次数关闭进程
 
-* [x] **BoesFS系统性能优化**。
+* [X] **BoesFS系统性能优化**。
 
 区域赛：开销较大，在 20%-24%
 
 决赛：Kernel 层重构优化、perf 定位瓶颈、字节码查询优化，开销在 5%
 
-* [x] **BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。
+* [X] **BoesFS应用实现，BoesFS-FaaS Platform的设计与实现**。
 
-区域赛：无 
+区域赛：无
 
 决赛：提供支持 BoesFS 沙盒环境的FaaS平台
 
-* [x] **BoesFS项目测试**。
+* [X] **BoesFS项目测试**。
 
 区域赛：BoesFS 简单性能测试和功能测试
 
@@ -463,11 +463,11 @@ FaaS场景下通常需要满足如下需求：
 
 访问控制测试详细内容请参考：[BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
 
-### *六、功能展示
+### 六、功能展示
 
-![演示gif](./images/演示.gif)
+![演示gif](./images/决赛演示.gif)
 
-[演示视频链接](https://pan.baidu.com/s/1FXMIoRfOeiXZFixS8hBpUQ?pwd=90qh)
+[演示视频链接](https://pan.baidu.com/s/1mEBAM9TMiAO5cH79-8mK-A?pwd=pzwj)
 
 ### 七、项目文档 / BoesFS Pages
 
@@ -519,9 +519,9 @@ FaaS场景下通常需要满足如下需求：
   - [5.1 BoesFS功能测试文档](./Records/Docs/Develop/BoesFS功能测试文档.md)
   - [5.2 BoesFS性能测试文档](./Records/Docs/Develop/BoesFS性能测试文档-决赛.md)
   - [5.3 BoesFS-FaaS测试文档](./Records/Docs/Develop/BoesFS-FaaS测试文档.md)
-  - [5.4 BoesFS-perf分析文档](./Records/Docs/Develop/BoesFS-perf分析文档.md)
+  - [5.4 BoesFS-perf分析文档](./Records/Docs/Develop/BoesFS-perf优化分析文档.md)
   - [5.5 BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
-  - [5.6 BoesFS规则能力](./Records/Docs/Develop/BoesFS规则能力.md)
+  - [5.6 BoesFS规则能力分析文档](./Records/Docs/Develop/BoesFS规则能力分析文档.md)
 - [6 BoesFS使用手册](./Records/Docs/Develop/BoesFS使用手册.md)
 - [7 BoesFS项目开发过程遇到的困难](./Records/Docs/Develop/BoesFS项目开发遇到的困难.md)
 
