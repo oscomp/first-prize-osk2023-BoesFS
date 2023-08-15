@@ -463,6 +463,36 @@ FaaS场景下通常需要满足如下需求：
 
 访问控制测试详细内容请参考：[BoesFS访问控制测试文档](./Records/Docs/Develop/BoesFS访问控制测试文档.md)
 
+#### 5.6 字节码优化的perf分析
+
+ 由于字节码中用于查询父目录规则的函数boesfs_acl_dfs_path，是调用频率较高， 并且用于实现ACL的核心函数；而鉴于初赛时实现的较为简易，故决赛我们对其进行分析和优化。
+
+我们主要基于perf工具进行分析，perf是Linux下的一款性能分析工具，能够进行函数级与指令级的热点查找。分析结果如下：
+
+##### 5.6.1 开销占比分析
+
+优化前：
+
+![](./Records/Docs/images/perf/chusai_read_perf.png)
+
+可以看到boesfs_read的一大半时间都在boesfs_run_prog运行字节码，而其中 占 比 较 大 的 就 是 我 们 实 现 的 bpf_boesfs_acl_dfs_path ， 可 以 看 到 此 时 boesfs_run_prog占据boesfs_read的占比约有 : 0.34/0.55=61.8%。
+
+优化后：
+
+![](./Records/Docs/images/perf/final-read.png)
+
+可以看到实现之后，字节码运行(boesfs_run_prog)占据boesfs_read的时间占 比减小，从图中可以看出其中主要是因为bpf_boesfs_acl_dfs_path占比明显减小。 此时字节码运行时间(boesfs_run_prog)占据boesfs_read的 0.10/0.31 = 32.3%。
+
+##### 5.6.2 运行时间分析
+
+![](./Records/Docs/images/perf/boesfs-acl-dfs.png)
+
+| API                          | 初赛   | 决赛  | 开销  |
+| ---------------------------- | ------ | ----- | ----- |
+| boesfs_acl_dfs_path (ns/ops) | 1315.1 | 168.7 | 87.2% |
+
+可以看到实现之后，字节码运行(boesfs_run_prog)占据boesfs_read的时间占 比减小，从图中可以看出其中主要是因为bpf_boesfs_acl_dfs_path占比明显减小。 此时字节码运行时间(boesfs_run_prog)占据boesfs_read的 0.10/0.31 = 32.3%
+
 ### 六、功能展示
 
 ![演示gif](./images/决赛演示.gif)

@@ -76,7 +76,7 @@ struct boesfs_sb_info {
 
 实现这解析BoesFS-Agent参数的这部分逻辑的代码主要在Code/BoesFS-in-Kernel/parse.c中实现。
 
-### * BoesFS的eBPF支持实现
+### BoesFS的eBPF支持实现
 
 **第一，介绍BoesFS的动态eBPF prog类型注册和注销**。BoesFS在内核中新增了自定义的eBPF hook点，需要在内核中注册一个新的eBPF字节码类型。在Linux 4.11及其以下的版本，注册新的eBPF字节码类型可以在内核模块中动态的完成，在更高的Linux内核版本上，注册新的eBPF字节码类型只能在修改内核源代码的基础上完成。我们在Linux 4.11上探索和实现了eBPF动态注册的内核模块化实现（具体实现参考eBPF Helper一节）。在内核模块安装（insmod）的时候，会调用eBPF Helper封装好的注册方法进行eBPF新的类型进行注册。在内核模块卸载（rmmod）的时候，也会调用对应的方法进行类型的取消注册。具体参考Code/BoesFS-in-Kernel/main.c中的实现。
 
@@ -99,9 +99,7 @@ static void __exit exit_boesfs_fs(void)
 
 **第二，介绍解析prog fd和运行字节码的实现**。在解析Agent传入数据实现的一部分已经提到，解析后得到了BoesFS-Agent传来的prog fd。prog fd是用户态程序加载安全检查规则字节码后，能够使用的字节码fd。BoesFS内核层根据prog fd需要找到BoesFS-Agent进程fd表中的prog fd所对应的prog结构体的指针（该指针会存放在超级块中），并能够在指定的位置（hook点）运行该prog指针对应的字节码。实现获取和运行字节码的这部分逻辑的代码主要在Code/BoesFS-in-Kernel/prog.c中实现。
 
-**第三，介绍BoesFS挂载时填充超级块的逻辑**。BoesFS层将其对应的参数挂载在其超级块附加信息中。每个mount()函数都要实现一个填充超级块的回调函数，两者传递的参数只有一个指针域，因此定义
-
-6.挂载数据类型、挂载BoesFS时的获取Agent数据、填充超级块的逻辑
+**第三，介绍BoesFS挂载时填充超级块的逻辑**。BoesFS层将其对应的参数挂载在其超级块附加信息中。每个mount()函数都要实现一个填充超级块的回调函数，两者传递的参数只有一个指针域。因此定义一个数据结构`boesfs_mount_data`管理传来的挂载目录`dev_name`和agent传递来的参数`agent_info`。通过传递该结构体的指针给填充超级块的回调函数，完成后续超级块的填充工作。
 
 ```c
 // boesfs.h
@@ -113,19 +111,18 @@ struct boesfs_mount_data {
 ```
 
 ```c
-// main.c
-
 struct dentry *boesfs_mount(struct file_system_type *fs_type, int flags,
 			    const char *dev_name, void *raw_data)
 {
 	struct boesfs_mount_data mount_data;
 	mount_data.dev_name = (void *)dev_name;
-	mount_data.prog_info = (char *)raw_data;
-
-	return mount_nodev(fs_type, flags, (void *)mount_data,
+	mount_data.agent_info = (char *)raw_data;
+	return mount_nodev(fs_type, flags, (void *)&mount_data,
 			   boesfs_read_super);
 }
 ```
+
+超级块填充函数拿到挂载路径和agent端传来的参数以后，会借助BoesFS封装的工具函数获取prog_fd，并通过prog.c中的实现的boesfs_set_prog_pos由prog_fd获取eBPF字节码并绑定到BoesFS的超级块中，如果获取失败会直接退出。然后再逐个解析agent传来的数据，并一一绑定到超级块中。
 
 ```c
 // main.c
@@ -141,43 +138,83 @@ static int boesfs_read_super(struct super_block *sb, void *raw_data, int silent)
   
 	...
   
-	/* BoesFS get prog_fd*/
-	prog_fd = boesfs_get_prog_fd(prog_info);// 从prog_info得到prog_fd
-
-	if (prog_fd == -1) {
-		printk("Error: prog_fd=%d\n", prog_fd);
-		goto out;
-	}
-  
-	printk("INFO: prog_fd=%d\n", prog_fd);
-
+	boesfs_get_data_value(agent_info, 0, &prog_fd);// 从prog_info得到prog_fd
 	...
-
+        
 	if (boesfs_set_prog_pos(sb, prog_fd))
 		printk("Error: Set prog pos failed\n");
+   
+    
+	boesfs_get_data_value(agent_info, 1, &(BOESFS_SB(sb)->pid));
+	boesfs_get_data_value(agent_info, 2, &(BOESFS_SB(sb)->kill));
+	boesfs_get_data_value(agent_info, 3, &(BOESFS_SB(sb)->log));
+	boesfs_get_data_value(agent_info, 4, BOESFS_SB(sb)->logpath);
+	boesfs_get_data_value(agent_info, 5, BOESFS_SB(sb)->elfpath);
     ...
-    //  init dir tree , and record the root
-    boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&init_ebpf_args);
-    BOESFS_SB(sb)->dir_tree_root = init_ebpf_args.dir_tree_root
-
 }
 ```
 
-**第四，介绍BoesFS取消挂载时清空超级块的逻辑**。实现umount释放超级块的逻辑
+**第四，介绍BoesFS实现获取字节码和运行字节码的函数**。BoesFS和字节码获取和运行有关的函数封装在prog.c文件中。由于是位于系统调用mount触发进入的内核，通过内核函数bpf_prog_get_type会在发起mount系统调用的进程文件描述符表中查找prog_fd对应的表项，并验证字节码类型，如果通过则获取到字节码的指针，并绑定在超级块的附加域中。
 
 ```c
-// main.c
+int boesfs_set_prog_pos(struct super_block *sb, uint32_t prog_fd){
+	...
+	new_prog = bpf_prog_get_type(prog_fd, BPF_PROG_TYPE_BOESFS);
 
+    if (IS_ERR(new_prog)){
+        printk("ERROR: get prog from fd fail!\n");
+        return ERR;
+    }
+
+    old_prog = sb_info->prog_pos;
+    sb_info->prog_pos = new_prog;
+    
+    if (old_prog)
+		bpf_prog_put(old_prog);
+    
+    ...
+    }
+```
+
+运行字节码时， 我们从超级块的附加域中获取字节码，同时向其传递上下文，然后通过字节码触发函数运行字节码。
+
+```c
+int boesfs_run_prog(struct bpf_prog * prog_pos, struct boesfs_args * check_args)
+{
+    struct bpf_prog * run_prog;
+    int ret;
+
+	...
+
+    // run_prog = prog_pos;
+    run_prog = READ_ONCE(prog_pos); // 一定要READ ONCE?
+
+    rcu_read_lock(); 
+    ret = BPF_PROG_RUN(run_prog, check_args);
+    rcu_read_unlock();
+
+	...
+}
+```
+
+**第五，介绍BoesFS取消挂载时清空超级块的逻辑**。在umount时，必须实现eBPF字节码的释放工作，不然会一直占用着memlock资源，使得后续的字节码无法被加载。
+
+```c
 void boesfs_shutdown_super(struct super_block *sb)
 {
+	//  destroy something when the prog exit , such as dir tree ...
+	struct boesfs_args exit_ebpf_args;
+	exit_ebpf_args.op = BOESFS_DESTROY;
+	exit_ebpf_args.dir_tree_root = BOESFS_SB(sb)->dir_tree_root;
+	boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&exit_ebpf_args);
+
 	bpf_prog_put(BOESFS_SB(sb)->prog_pos); // 释放掉超级块对prog的引用
-    //  销毁字节码申请的内存
-    boesfs_run_prog(BOESFS_SB(sb)->prog_pos,&exit_ebpf_args);
+	/* 后续看情况还要不要新增别的内容 */
 	return generic_shutdown_super(sb);
 }
 ```
 
-**第五，介绍注册BoesFS文件系统的类型**。
+**第六，介绍注册BoesFS文件系统和eBPF的类型**。根据实现的填充超级块函数和释放超级块函数声明BoesFS文件系统。为了满足普适所有用户的理念，同时面向非特权挂载，设置fs_flags为FS_USERNS_MOUNT。
 
 ```c
 static struct file_system_type boesfs_fs_type = {
@@ -189,9 +226,28 @@ static struct file_system_type boesfs_fs_type = {
 };
 ```
 
-8.面向非特权挂载
+在内核模块初始化的时候，依次完成内核符号获取，文件系统注册，eBPF字节码注册的工作。
 
-需要修改fs_flags:FS_USERNS_MOUNT
+```c
+static int __init init_boesfs_fs(void)
+{
+	int err;
+	int i;
+
+	pr_info("Registering boesfs " BOESFS_VERSION "\n");
+
+	get_all_symbol_addr();
+	
+    ...
+	err = register_filesystem(&boesfs_fs_type);
+
+	err = boesfs_register_prog_type(); // 注册BoesFS prog 类型
+
+	...
+}
+```
+
+
 
 ### BoesFS参数采集和传递给eBPF字节码的实现
 

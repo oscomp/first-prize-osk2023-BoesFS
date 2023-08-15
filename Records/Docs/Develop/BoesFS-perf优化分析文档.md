@@ -57,7 +57,7 @@
 ### perf
 
 - 父目录规则查询函数：bpf_boesfs_acl_dfs_path
-- 在初赛查询父目录规则时，采取的手段是层层切割路径，然后作为key去eBPF的hash map中查询。这样做效果不好：会重复切割路径；并且由于是C语言实现的map，其key的大小是固定的，就是我们设置的256byte，不会由于我们用'\0'截断了就使得搜索时使用的key变小，每次都要遍历256bytes；在规则库为空时也会进行查找。这些会导致字节码在查询父目录规则时消耗时间占比较大. 我们通过perf观察某次boesfs_read。
+- 在初赛查询父目录规则时，采取的手段是层层切割路径，然后作为key去eBPF的hash map中查询。这样做效果不好：会重复切割路径；并且由于是C语言实现的map，其key的大小是固定的，就是我们设置的256byte，不会由于我们用'\0'截断了就使得搜索时使用的key变小，每次都要遍历256bytes；在规则库为空时也会进行查找。这些会导致字节码在查询父目录规则时消耗时间占比较大。我们通过perf观察某次boesfs_read。
     - 可以看到boesfs_read的一大半时间都在boesfs_run_prog运行字节码，而其中占比较大的就是我们实现的bpf_boesfs_acl_dfs_path，可以看到此时boesfs_run_prog占据boesfs_read的占比约有 : 0.34/0.55=61.8%
     ![](../images/perf/chusai_read_perf.png)
 
@@ -76,7 +76,7 @@
 ### benchmark
 
 
-- 通过上面提到的benchmark，我们可以得到初赛和决赛该api的平均运行时间. 可以看到，效果比较明显. 由初赛的1315.1ns到决赛的168.7ns
+- 通过上面提到的benchmark，我们可以得到初赛和决赛该api的平均运行时间。可以看到，效果比较明显，由初赛的1315.1ns到决赛的168.7ns
     ![](../images/perf/boesfs-acl-dfs.png)
 
     | API         | 初赛              | 决赛     | compare | 
