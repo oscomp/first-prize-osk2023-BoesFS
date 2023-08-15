@@ -344,16 +344,13 @@ func boesfsRunFDK(call *call, wg *sync.WaitGroup, respDone <-chan bool) error{
 	homeDir, _ := os.UserHomeDir()
 	os.Setenv("LD_LIBRARY_PATH", homeDir+"/.boesfs/acl/library")
 
-	// fdkEnv := "env FDK_DEBUG=1 FN_FORMAT=http-stream " + "FN_LISTENER=unix:/"+homeDir+"/.boesfs-faas/"+call.FnID+"/"+call.ID+".sock "
 	fdkEnv := "env FDK_DEBUG=1 FN_FORMAT=http-stream " + "FN_LISTENER=unix:/"+"/tmp/"+call.ID+".sock "
-	// fdkEnv := "env FDK_DEBUG=1 FN_FORMAT=http-stream " + "FN_LISTENER=unix:/"+homeDir+"/.boesfs-faas/func.sock "
-	// env FDK_DEBUG=1 FN_FORMAT=http-stream FN_LISTENER=unix:/home/boes/.boesfs-faas/func2.sock
-
 
 	// filename := homeDir+"/.boesfs-faas/"+call.FnID+"/"+call.ID+".sock"
 	filename := "/tmp/"+call.ID+".sock"
 	// filename2 := homeDir+"/.boesfs-faas/"+call.FnID+"/"+"phony"+call.ID+".sock"
 	filename2 := "/tmp/"+"phony"+call.ID+".sock"
+
 	done := make(chan bool)
 	fdkUp := make(chan bool)
 	timeout := 1 * time.Second // 设置超时时间为1秒
@@ -382,8 +379,8 @@ func boesfsRunFDK(call *call, wg *sync.WaitGroup, respDone <-chan bool) error{
 	if boesfsHave {
 		// boesfs -d / -k 0 <elf_name>
 		// 标准版本的
-		args := []string{"-d", "/home", "-l", "bash", "-c", fdkEnv + "fdk " + homeDir + "/filetest/func.py " + "handler"}
-		// args := []string{"-d", "/home", "-k", "0", "-l", "bash", "-c", fdkEnv + "fdk " + homeDir + "/.boesfs-faas/" + call.FnID + "/func.py " + "handler"}
+		args := []string{"-d", "/home", "bash", "-c", fdkEnv + "fdk " + homeDir + "/.boesfs-faas/" + call.FnID + "/func.py " + "handler"}
+		// args := []string{"-d", "/", "-k", "0", "bash", "-c", fdkEnv + "fdk " + homeDir + "/.boesfs-faas/" + call.FnID + "/func.py " + "handler"}
 		// 旧版本的 待删除的
 		// args := []string{"-a", "-d", "/", "-k1000", "bash", "-c", fdkEnv + "fdk "+ homeDir+"/.boesfs-faas/"+call.FnID+"/func.py " + "handler"}
 
@@ -447,7 +444,7 @@ func boesfsRunFDK(call *call, wg *sync.WaitGroup, respDone <-chan bool) error{
 		// 调用gofs
 		fdkDown := make(chan int)
 
-		args := []string{"bash", "-c", fdkEnv + "fdk " + homeDir +"/.boesfs-faas/" + call.FnID + "/func.py " + "handler"}
+		args := []string{"bash", "-c", fdkEnv + "fdk " + homeDir+"/.boesfs-faas/" + call.FnID + "/func.py " + "handler"}
 		go func() {
 			gofs.NonInteract(fdkDown, "/", "", 0, false, "~/.boesfs/acl/model/model.txt", "~/.boesfs/acl/model/policy.txt", "~/log.txt", args)
 			fmt.Println("函数运行结束，fdk关闭")
@@ -590,15 +587,14 @@ func boesfsDispatch(ctx context.Context, call *call, cfg *Config, respDone chan<
 	req = req.WithContext(ctx)
 	fmt.Printf("\n--- req:\n%+v \n\n", req)
 
-	homeDir, _ := os.UserHomeDir()
-
-	fmt.Printf(homeDir)
+	// homeDir, _ := os.UserHomeDir()
 
 
 	sockFile := ""
 	if nowSockFile == "" {
 		// sockFile = homeDir+"/.boesfs-faas/"+call.FnID+"/"+call.ID+".sock"
 		sockFile = "/tmp/"+call.ID+".sock"
+
 	} else {
 		sockFile = nowSockFile
 	}
